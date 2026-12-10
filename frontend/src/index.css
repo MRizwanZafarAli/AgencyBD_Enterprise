@@ -73,6 +73,7 @@
   --color-slate-800: rgba(248, 250, 252, 0.09);
   --color-slate-900: rgba(15, 23, 42, 0.82);
   --color-slate-950: rgba(11, 14, 20, 0.88);
+  --app-surface-solid: #0f172a;
 
   /* accent: teal */
   --color-indigo-300: #99f6e4;
@@ -142,6 +143,7 @@ html.light {
   --color-slate-800: rgba(15, 23, 42, 0.09);
   --color-slate-900: rgba(255, 255, 255, 0.96);
   --color-slate-950: rgba(248, 250, 252, 0.9);
+  --app-surface-solid: #ffffff;
 
   /* accent: deep teal reads as text on white (5.5:1) and as a fill under white ink */
   --color-indigo-300: #0b5f58;

@@ -263,7 +263,7 @@ export const FindLocal: FC<{
             ))}
           </div>
           <Button small onClick={() => setShowFilters((v) => !v)}>
-            <Filter className="h-3.5 w-3.5" /> Money Filters
+            <Filter className="h-3.5 w-3.5" /> Deal Filters
           </Button>
         </div>
 
@@ -327,7 +327,7 @@ export const FindLocal: FC<{
           </div>
           {view === 'map' && (points.length ? <div className="mb-3"><ResultsMap points={points} onPick={pick} /><p className="text-[11px] text-slate-500 mt-1">{rows.length - points.length} result(s) have no exact coordinates and are not pinned.</p></div> : <p className="text-xs text-slate-400 mb-3">None of these results has exact coordinates, so there is nothing to pin.</p>)}
           {data.notes.map((n) => <p key={n} className="text-xs text-amber-300 mb-2">{n}</p>)}
-          {view === 'list' && (rows.length === 0 ? <EmptyState title="No matches" hint="Try adjusting your Money Filters, another business type, or a larger city." /> : (
+          {view === 'list' && (rows.length === 0 ? <EmptyState title="No matches" hint="Try adjusting your Deal Filters, another business type, or a larger city." /> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead><tr className="text-left text-xs text-slate-500 border-b border-slate-800">

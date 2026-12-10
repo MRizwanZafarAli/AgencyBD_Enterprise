@@ -381,7 +381,11 @@ def today_command_center(days: int = 14, principal: Principal = Depends(require_
             "pending_approvals": pending_approvals,
             "urgent_deadlines": [
                 *[{"kind": "tender", "id": t["id"], "title": t["title"], "company": t["company_name"], "deadline": t["deadline"], "url": t["url"]} for t in urgent_tenders],
-                *[{"kind": "watch", "id": w["id"], "title": w["title"], "company": w["search_name"], "deadline": w["first_seen_at"][:10], "url": w["url"]} for w in watch_hits[:6]],
+                *[
+                    {"kind": "watch", "id": w["id"], "title": w["title"], "company": w["search_name"], "deadline": w["first_seen_at"][:10], "url": w["url"]}
+                    for w in watch_hits
+                    if not any(noise in (w.get("title") or "").lower() for noise in ("dependabot", "bump ", "chore(deps)", "renovate", "github构建", "ci failed", "workflow failed"))
+                ][:6],
             ],
             "crm_tasks": [
                 *[{"kind": "work_item", "id": w["id"], "title": w["title"], "detail": w.get("detail") or "", "lead_id": w.get("entity_id")} for w in items[:10]],

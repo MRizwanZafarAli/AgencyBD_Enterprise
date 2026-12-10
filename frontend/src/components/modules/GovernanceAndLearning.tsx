@@ -190,7 +190,7 @@ export const GovernanceAndLearning: FC = () => {
           <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2.5">
             <span>Autonomy Policy, Learning & Dispatch Fleet</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              PHASE 4 & 5 GOVERNANCE
+              AUTONOMY & SAFETY
             </span>
           </h1>
           <p className="text-sm text-slate-400 mt-1">
@@ -243,7 +243,7 @@ export const GovernanceAndLearning: FC = () => {
           <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-950/20 flex items-start space-x-3">
             <ShieldAlert className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
             <div className="text-xs text-slate-300 space-y-1">
-              <span className="font-semibold text-amber-300">Enterprise Guardrail Policy (Section 5):</span>
+              <span className="font-semibold text-amber-300">Workspace Safety Policy:</span>
               <p>
                 Autonomy is a strict policy per tenant, never an unguarded switch. Upwork proposal submissions and LinkedIn actions are hard-coded to <strong className="text-white">NEVER AUTO</strong> to protect platform standing. All outbound sends fail-closed unless email verification is <strong className="text-white">verified</strong>.
               </p>
@@ -435,7 +435,7 @@ export const GovernanceAndLearning: FC = () => {
                     <span>{learningReport.deliverability_health}</span>
                   </div>
                   <div className="text-[11px] text-slate-400 mt-0.5">
-                    {learningReport.summary.evidence_records_stored} Stored Proof Facts
+                    {learningReport.summary.evidence_records_stored} Website Audit Facts
                   </div>
                 </div>
               </div>
@@ -636,7 +636,7 @@ export const GovernanceAndLearning: FC = () => {
           <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/60 text-xs space-y-2">
             <div className="font-semibold text-amber-300 flex items-center space-x-1.5">
               <AlertTriangle className="h-4 w-4" />
-              <span>Organic Ramp-Up vs Synthetic Warmup Pools (Product Plan Directive)</span>
+              <span>Organic Ramp-Up vs Synthetic Warmup Pools</span>
             </div>
             <p className="text-slate-300 leading-relaxed">
               Google Postmaster and Microsoft SNDS actively detect and penalize synthetic peer-to-peer warmup rings. AgencyBD enforces a genuine 21-day organic sending ramp (Day 1–3: 5 sends/day, Day 4–7: 10 sends/day, Day 8–14: 20 sends/day, Day 15–21: 30 sends/day) combined with ESP matching to protect domain health.

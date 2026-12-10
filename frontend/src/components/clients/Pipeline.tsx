@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FC, FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Archive,
@@ -115,6 +116,13 @@ export const PipelineBoard: FC<{
   const [success, setSuccess] = useState('');
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ company_name: '', domain: '', deal_value: '', notes: '' });
+
+  useEffect(() => {
+    if (!adding) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAdding(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [adding]);
 
   // Inline Value Editing
   const [editingValId, setEditingValId] = useState<number | null>(null);
@@ -300,7 +308,18 @@ export const PipelineBoard: FC<{
     <div className="space-y-4">
       {/* Top KPI Bar */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-        <Stat label="Active Pipeline" value={d ? `$${Math.round(d.total_pipeline_value).toLocaleString()}` : '…'} hint={`${d?.active_deals_count ?? 0} total records`} />
+        {(() => {
+          const qualifiedStages = ['audited', 'proposal_ready', 'contacted', 'negotiating', 'won'] as const;
+          const qualifiedCount = qualifiedStages.reduce((acc, k) => acc + (d?.stages?.[k]?.count ?? 0), 0);
+          const qualifiedValue = qualifiedStages.reduce((acc, k) => acc + (d?.stages?.[k]?.value ?? 0), 0);
+          return (
+            <Stat
+              label="Active Pipeline"
+              value={d ? `$${Math.round(qualifiedValue).toLocaleString()}` : '…'}
+              hint={`${qualifiedCount} qualified deals`}
+            />
+          );
+        })()}
         <Stat label="Weighted Forecast" value={d ? `$${Math.round(d.weighted_projected_revenue).toLocaleString()}` : '…'} hint="Stage-probability adjusted" />
         <Stat label="Leads Inbox" value={inboxLeads.length} hint="Unqualified scrapes to triage" />
         <Stat label="Missing Value" value={d?.unvalued_deals_count ?? '…'} hint="Click any deal value to edit inline" />
@@ -385,27 +404,40 @@ export const PipelineBoard: FC<{
       <ErrorBanner message={error || pipe.error} />
       {success && <p className="text-xs text-emerald-300 font-medium">{success}</p>}
 
-      {adding && (
-        <Card>
-          <form onSubmit={add} className="grid gap-3 sm:grid-cols-4 items-end">
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Company *</label>
-              <input className={field} required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Acme Dental" />
+      {adding && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-client-title"
+          onClick={(e) => { if (e.target === e.currentTarget) setAdding(false); }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+        >
+          <Card className="w-full max-w-lg space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 id="add-client-title" className="text-base font-semibold text-white">Add New Client Deal</h2>
+              <button type="button" onClick={() => setAdding(false)} aria-label="Close Add Client" className="text-slate-400 hover:text-white"><X className="h-4 w-4" /></button>
             </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Website *</label>
-              <input className={field} required value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="acmedental.com" />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Deal Value ($)</label>
-              <input className={field} type="number" min={0} value={form.deal_value} onChange={(e) => setForm({ ...form, deal_value: e.target.value })} placeholder="5000" />
-            </div>
-            <div className="flex gap-2">
-              <Button variant="primary" type="submit">Create Deal</Button>
-              <Button variant="ghost" type="button" onClick={() => setAdding(false)}>Cancel</Button>
-            </div>
-          </form>
-        </Card>
+            <form onSubmit={add} className="space-y-3">
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Company *</label>
+                <input className={field} required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Acme Dental" />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Website *</label>
+                <input className={field} required value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="acmedental.com" />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Deal Value ($)</label>
+                <input className={field} type="number" min={0} value={form.deal_value} onChange={(e) => setForm({ ...form, deal_value: e.target.value })} placeholder="5000" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <Button variant="ghost" type="button" onClick={() => setAdding(false)}>Cancel</Button>
+                <Button variant="primary" type="submit">Create Deal</Button>
+              </div>
+            </form>
+          </Card>
+        </div>,
+        document.body
       )}
 
       {pipe.loading && !d ? (
