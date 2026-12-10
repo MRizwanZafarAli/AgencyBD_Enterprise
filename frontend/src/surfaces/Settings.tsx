@@ -41,7 +41,7 @@ export const Settings: FC<{ me: Me; section: string; setSection: (s: string) => 
       <div className="grid gap-6 lg:grid-cols-[236px_1fr]">
         <div className="min-w-0 lg:sticky lg:top-24 lg:self-start space-y-3">
           <div onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) { e.preventDefault(); pick(matches[0].id); } }}>
-            <SearchInput label="Find a setting" placeholder="Find a setting (try: dns, price, export)" value={find} onChange={setFind} />
+            <SearchInput label="Find a setting" placeholder="Filter settings (dns, billing, export…)" value={find} onChange={setFind} />
           </div>
           <nav aria-label="Settings sections" className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
             {matches.length === 0 && <p className="text-xs text-slate-400 px-3 py-2">No setting matches &quot;{find}&quot;.</p>}

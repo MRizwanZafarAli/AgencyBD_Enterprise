@@ -25,6 +25,20 @@ interface Found { pages_checked: string[]; candidates: Candidate[]; limitations:
 interface Prepared { outcome: string; reason?: string; band?: string; priority?: number }
 
 const CONTACT_TONE: Record<string, 'good' | 'warn' | 'bad'> = { verified: 'good', unverified: 'warn', invalid: 'bad', suppressed: 'bad' };
+
+function classifyCommitteeRole(title?: string | null): { label: 'Economic Buyer' | 'Technical' | 'Champion' | 'Stakeholder'; tone: 'accent' | 'info' | 'good' | 'neutral' } {
+  const t = (title || '').toLowerCase();
+  if (/\b(ceo|founder|co-founder|owner|president|managing|cfo|vp finance|partner|director)\b/.test(t)) {
+    return { label: 'Economic Buyer', tone: 'accent' };
+  }
+  if (/\b(cto|vp eng|engineering|architect|tech|devops|security|it|developer)\b/.test(t)) {
+    return { label: 'Technical', tone: 'info' };
+  }
+  if (/\b(head of|vp|growth|marketing|sales|revops|product|ops|operations|lead|manager)\b/.test(t)) {
+    return { label: 'Champion', tone: 'good' };
+  }
+  return { label: 'Stakeholder', tone: 'neutral' };
+}
 const OUTCOME: Record<string, string> = {
   draft_pending_approval: 'A first email is waiting for your approval on Today.', needs_contact: 'Add a contact below first; there is no verified contact yet.',
   nothing_to_say: 'The audit found nothing specific enough to base an email on.', blocked_by_policy: 'Blocked by policy', audit_failed: 'The audit failed.',
@@ -168,7 +182,20 @@ export const ClientPage: FC<{
           {advice.data && advice.data.recommendations.length === 0 && <EmptyState title="No issues to recommend" hint="The audit found nothing above informational level." />}
 
           <Card>
-            <div className="flex items-center justify-between mb-2"><h3 className="text-sm font-semibold text-white">Contacts</h3><div className="flex gap-2">{d.has_website && <Button small disabled={busy !== ''} onClick={findContacts}><Search className="h-3.5 w-3.5" />{busy === 'find' ? 'Reading their site…' : 'Find on their website'}</Button>}<Button small onClick={() => setAdding((v) => !v)}><UserPlus className="h-3.5 w-3.5" />Add contact</Button></div></div>
+            <div className="flex items-center justify-between mb-2"><h3 className="text-sm font-semibold text-white">Buying Committee &amp; Contacts</h3><div className="flex gap-2">{d.has_website && <Button small disabled={busy !== ''} onClick={findContacts}><Search className="h-3.5 w-3.5" />{busy === 'find' ? 'Reading their site…' : 'Find on their website'}</Button>}<Button small onClick={() => setAdding((v) => !v)}><UserPlus className="h-3.5 w-3.5" />Add contact</Button></div></div>
+            {d.contacts.length > 0 && (() => {
+              const roles = new Set(d.contacts.map((c) => classifyCommitteeRole(c.title).label));
+              const core = ['Economic Buyer', 'Technical', 'Champion'] as const;
+              const covered = core.filter((r) => roles.has(r)).length;
+              return (
+                <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-800/80 bg-slate-900/40 px-3 py-2 text-[11px]">
+                  <span className="text-slate-400 font-medium">Committee coverage: <strong className="text-white tabular">{covered}/3</strong></span>
+                  {core.map((r) => (
+                    <Badge key={r} tone={roles.has(r) ? 'good' : 'neutral'}>{roles.has(r) ? '✓ ' : ''}{r}</Badge>
+                  ))}
+                </div>
+              );
+            })()}
             {adding && (
               <form onSubmit={addContact} className="grid gap-2 sm:grid-cols-2 mb-3">
                 <input className={field} required placeholder="First name" value={contact.first_name} onChange={(e) => setContact({ ...contact, first_name: e.target.value })} />
@@ -195,7 +222,7 @@ export const ClientPage: FC<{
               </div>)}
             {d.contacts.length === 0 ? <p className="text-xs text-slate-400">No contacts yet. Find a decision maker on the company site or LinkedIn, then add them here.</p> : (
               <ul className="divide-y divide-slate-800">{d.contacts.map((c) => (
-                <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-slate-200">{c.first_name} {c.last_name} <span className="text-slate-500">{c.title}</span><br /><span className="font-mono text-slate-400">{c.email}</span></span>
+                <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-slate-200">{c.first_name} {c.last_name} <span className="text-slate-500">{c.title}</span> <Badge tone={classifyCommitteeRole(c.title).tone}>{classifyCommitteeRole(c.title).label}</Badge><br /><span className="font-mono text-slate-400">{c.email}</span></span>
                   <span className="flex items-center gap-2">
                     <Badge tone={CONTACT_TONE[c.verification_status] ?? 'warn'}>{c.verification_status}</Badge>
                     {c.verification_status !== 'verified' && <Button small disabled={busy !== ''} onClick={() => verify(c.id)}>Verify</Button>}

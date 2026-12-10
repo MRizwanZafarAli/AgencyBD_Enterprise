@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FC } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -85,6 +86,15 @@ export const TodayCommandCenter: FC<{
   const [queueTab, setQueueTab] = useState<'replies' | 'approvals' | 'deadlines' | 'tasks'>('replies');
   const [focusOpen, setFocusOpen] = useState(false);
   const [focusIdx, setFocusIdx] = useState(0);
+
+  useEffect(() => {
+    if (!focusOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocusOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusOpen]);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [slackBusy, setSlackBusy] = useState(false);
@@ -285,7 +295,7 @@ export const TodayCommandCenter: FC<{
               <ListChecks className="h-4 w-4 text-indigo-400" />
               Today&apos;s Priority Action Queue
             </h2>
-            <p className="text-xs text-slate-400">Execute your highest-leverage replies, HITL approvals, urgent deadlines &amp; idle deals.</p>
+            <p className="text-xs text-slate-400">Execute your highest-leverage replies, pending approvals, urgent deadlines &amp; idle deals.</p>
           </div>
           <Button
             small
@@ -575,8 +585,14 @@ export const TodayCommandCenter: FC<{
       </div>
 
       {/* 1-Click Focus Mode Stepper Modal */}
-      {focusOpen && focusItems.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+      {focusOpen && focusItems.length > 0 && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Focus Mode"
+          onClick={(e) => { if (e.target === e.currentTarget) setFocusOpen(false); }}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+        >
           <Card className="w-full max-w-xl space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -632,7 +648,8 @@ export const TodayCommandCenter: FC<{
               );
             })()}
           </Card>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

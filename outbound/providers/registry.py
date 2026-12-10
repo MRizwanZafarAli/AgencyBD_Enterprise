@@ -101,6 +101,10 @@ class MailboxRegistry:
         mailbox["has_credentials"] = bool(has)
         mailbox["effective_daily_cap"] = ramp_cap(mailbox.get("created_at"), mailbox["daily_cap"], bool(mailbox.get("skip_warmup")))
         mailbox["sent_last_24h"] = MailboxRegistry._sent_last_24h(db, org_id, mailbox["id"])
+        mailbox["sent_today"] = db.execute("""
+            SELECT COUNT(*) FROM outreach_events
+            WHERE org_id = ? AND mailbox_id = ? AND event_type = 'sent' AND date(created_at) = date('now')
+        """, (org_id, mailbox["id"])).fetchone()[0]
         return mailbox
 
     @staticmethod

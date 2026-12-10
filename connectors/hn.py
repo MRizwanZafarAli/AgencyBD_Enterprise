@@ -28,6 +28,15 @@ def parse_thread(thread: dict, limit: int) -> List[OpportunityItem]:
         if not c.get("text") or c.get("author") is None:   # deleted / dead comments
             continue
         text = clean_html(c["text"])
+        lower_head = text[:350].lower()
+        # Skip candidate "Who wants to be hired" style posts masquerading as hiring companies
+        if (
+            lower_head.startswith("location:")
+            or "willing to relocate" in lower_head
+            or "who wants to be hired" in lower_head
+            or ("technologies:" in lower_head and "résumé" in lower_head or "resume:" in lower_head)
+        ):
+            continue
         header = text.split("\n", 1)[0]
         parts = [p.strip() for p in header.replace("—", "|").split("|") if p.strip()]
         company = parts[0][:80] if parts else "Unknown"

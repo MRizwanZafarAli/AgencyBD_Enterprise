@@ -148,6 +148,7 @@ class SafeFetcher:
             req_headers.update(headers)
 
         session = requests.Session()
+        session.trust_env = False
         session.max_redirects = MAX_REDIRECTS
         _guard.active = True
         try:
@@ -228,6 +229,7 @@ class SafeFetcher:
             req_headers.update(headers)
 
         session = requests.Session()
+        session.trust_env = False
         session.max_redirects = MAX_REDIRECTS
         _guard.active = not (allow_local and is_local)
         try:

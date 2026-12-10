@@ -11,6 +11,27 @@ if [ ! -x "$PY" ]; then
   PY="$(command -v python3)"
 fi
 
+if [ ! -f "$ROOT_DIR/.env" ]; then
+  echo "First-run setup: creating .env and generating local secrets..."
+  "$PY" scripts/generate_secrets.py
+fi
+
+# Auto-bootstrap local tier passwords on fresh clones (outside production) so devs can sign in right away
+if [ "${AGENCYBD_ENV:-development}" != "production" ]; then
+  PYTHONPATH=. "$PY" -c "
+from database.db import init_db
+from security import passwords
+init_db()
+if not passwords.any_set():
+    raise SystemExit(42)
+" || {
+    if [ $? -eq 42 ]; then
+      echo "First-run setup: initializing tier passwords -> data/initial_tier_passwords.json"
+      PYTHONPATH=. "$PY" scripts/set_passwords.py --generate --out "$ROOT_DIR/data/initial_tier_passwords.json"
+    fi
+  }
+fi
+
 if [ "${1:-}" = "--dev" ]; then
   echo "Starting AgencyBD Enterprise in DEV mode (API :$PORT + Vite HMR :5173)..."
   lsof -ti ":$PORT" | xargs kill -9 2>/dev/null || true

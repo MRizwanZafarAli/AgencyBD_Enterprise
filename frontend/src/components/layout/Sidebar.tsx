@@ -72,11 +72,11 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
       <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between px-4'} h-14 shrink-0 border-b border-slate-800/80`}>
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="h-9 w-9 rounded-2xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">BD</div>
-          {!collapsed && <div className="min-w-0"><div className="text-sm font-semibold text-white leading-tight">AgencyBD</div><div className="text-[11px] text-slate-500 truncate leading-tight">{p.identity.org_id}</div></div>}
+          {!collapsed && <div className="min-w-0"><div className="text-sm font-semibold text-white leading-tight">AgencyBD</div><div className="text-[11px] text-slate-500 truncate leading-tight">{p.identity.org_id === 'org_default' ? 'Default Workspace' : p.identity.org_id}</div></div>}
         </div>
       </div>
 
-      <div className={`px-3 pt-3 ${collapsed ? 'px-2' : ''}`}>
+      <div className={`lg:hidden px-3 pt-3 ${collapsed ? 'px-2' : ''}`}>
         <button onClick={() => { p.onPalette(); p.setMobileMenuOpen(false); }} aria-label="Search or jump to"
           className={`group relative w-full flex items-center ${collapsed ? 'justify-center' : 'gap-2 px-3'} h-9 rounded-lg border border-slate-800 bg-slate-900/50 text-slate-500 hover:border-slate-600 hover:text-slate-300`}>
           <Search className="h-4 w-4" />{!collapsed && <><span className="text-xs flex-1 text-left">Search…</span><kbd className="font-mono text-[10px] border border-slate-700 rounded px-1">⌘K</kbd></>}
@@ -105,7 +105,7 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
           <button onClick={p.onToggleCollapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
             className={`group relative w-full flex items-center ${collapsed ? 'justify-center' : 'gap-3 px-3'} h-9 rounded-lg text-slate-500 hover:text-slate-200 hover:bg-slate-900/70`}>
             {collapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <PanelLeftClose className="h-[18px] w-[18px]" />}
-            {!collapsed && <><span className="text-xs flex-1 text-left">Collapse</span><kbd className="font-mono text-[10px] border border-slate-700 rounded px-1">[</kbd></>}
+            {!collapsed && <><span className="text-xs flex-1 text-left">Collapse</span><kbd aria-hidden="true" className="font-mono text-[10px] border border-slate-700 rounded px-1">[</kbd></>}
             {collapsed && <Tip text="Expand sidebar" shortcut="[" />}
           </button>)}
         <button onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu"
@@ -115,8 +115,8 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
           {collapsed && <Tip text={`${p.identity.user_id} (${p.identity.role})`} />}
         </button>
         {menu && (
-          <div role="menu" className={`absolute z-50 bottom-full mb-2 ${collapsed ? 'left-2 w-56' : 'left-3 right-3'} rounded-xl border border-slate-800 bg-slate-950 shadow-2xl p-1.5 text-xs animate-pop`}>
-            <div className="px-2.5 py-2"><div className="text-slate-100 font-medium truncate">{p.identity.user_id}</div><div className="text-slate-500">{p.identity.role.replace('_', ' ')} · {p.identity.org_id}</div></div>
+          <div role="menu" className={`absolute z-[80] bottom-full mb-2 ${collapsed ? 'left-2 w-56' : 'left-3 right-3'} rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-1.5 text-xs animate-pop`} style={{ backgroundColor: 'var(--app-surface-solid, #0f172a)' }}>
+            <div className="px-2.5 py-2"><div className="text-slate-100 font-medium truncate">{p.identity.user_id}</div><div className="text-slate-400">{p.identity.role.replace('_', ' ')} · {p.identity.org_id === 'org_default' ? 'Default Workspace' : p.identity.org_id}</div></div>
             <button role="menuitem" onClick={() => { setMenu(false); p.onHelp(); }} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60"><Keyboard className="h-3.5 w-3.5" />Keyboard shortcuts<kbd className="ml-auto font-mono text-[10px] text-slate-500">?</kbd></button>
             <button role="menuitem" onClick={p.onSignOut} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60"><LogOut className="h-3.5 w-3.5" />Sign out</button>
           </div>)}

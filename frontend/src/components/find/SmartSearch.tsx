@@ -32,6 +32,13 @@ export const SmartSearch: FC<{ onRun: (run: SearchRun) => void; seed?: { text: s
   const [lastSeed, setLastSeed] = useState(0);
   const [browse, setBrowse] = useState<'business' | 'skills' | null>(null);
   const catalog = useApi<Catalog>(browse ? '/api/search/catalog' : null);
+
+  useEffect(() => {
+    if (!browse) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setBrowse(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [browse]);
   const timer = useRef<number | null>(null);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
 

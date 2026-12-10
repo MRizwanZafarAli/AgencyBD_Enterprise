@@ -898,7 +898,7 @@ export const EmailHub: FC<{
             }`}
           >
             <Shield className="h-3.5 w-3.5" />
-            <span>Pre-Flight Deliverability Inspector</span>
+            <span>Deliverability Check</span>
           </button>
         </div>
 
