@@ -10,8 +10,11 @@ __pycache__
 *.pyc
 .venv
 logs
-data/*.db
-data/*.db-*
+# only the code in data/ goes into the image: never the database, its backups, reports or sign-in sessions
+data/*
+!data/*.py
+# internal review documents
+docs
 tests
 frontend/node_modules
 frontend/dist

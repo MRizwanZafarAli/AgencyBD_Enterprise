@@ -1,0 +1,9 @@
+{$AGENCYBD_DOMAIN} {
+	encode gzip
+	@internal path /metrics* /docs* /openapi.json
+	respond @internal 404
+	reverse_proxy api:8001 {
+		# the app's sign-in lockout reads this, so set it from the real connection
+		header_up X-Real-IP {remote_host}
+	}
+}

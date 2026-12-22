@@ -1,0 +1,22 @@
+# HTTPS for a real server. Use:  docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Needs AGENCYBD_DOMAIN in .env and that domain's DNS pointing at this server. Caddy gets and renews the certificate itself.
+services:
+  # every setting in .env reaches the app, not only the ones named in docker-compose.yml
+  api:
+    env_file: .env
+  worker:
+    env_file: .env
+
+  nginx:
+    image: caddy:2-alpine
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      AGENCYBD_DOMAIN: ${AGENCYBD_DOMAIN:?set AGENCYBD_DOMAIN in .env}
+    volumes: !override
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+volumes:
+  caddy_data:
