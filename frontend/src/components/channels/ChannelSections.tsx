@@ -116,8 +116,8 @@ export const OpenInBrowser: FC<{
             <button aria-label={`Remove ${l.title || l.url}`} onClick={() => remove(l.id)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-slate-500 hover:text-rose-400"><Trash2 className="h-3.5 w-3.5" /></button>
           </li>))}</ul>)}
       <form className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto] mt-3" onSubmit={(e) => { e.preventDefault(); run(() => post('link', { title, url })).then(() => { setTitle(''); setUrl(''); }); }}>
-        <input className={field} aria-label="Link name" placeholder="Name" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className={field} aria-label="Link address" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <input className={field} aria-label="Link name" placeholder="Name" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input className={field} aria-label="Link address" placeholder="https://…" required type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
         <Button small type="submit"><Plus className="h-3.5 w-3.5" />Save</Button>
       </form>
     </Section>
