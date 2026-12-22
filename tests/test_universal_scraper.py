@@ -148,7 +148,7 @@ def test_intelligent_clearance_radar_and_auto_resume(client, sdr_headers):
     from engines.interactive_browser_session import get_browser_session
     from engines.universal_scraper import ScrapeResult
 
-    session = get_browser_session("test_radar_session")
+    session = get_browser_session("test_radar_session", "org_default")
     session.current_url = "https://example.com"
     session.challenge_detected = True
     session.challenge_type = "cloudflare_turnstile"
@@ -185,7 +185,7 @@ def test_re_challenge_detection_lifecycle(client, sdr_headers):
     from engines.interactive_browser_session import get_browser_session
     from engines.universal_scraper import ScrapeResult
 
-    session = get_browser_session("test_rechallenge_session")
+    session = get_browser_session("test_rechallenge_session", "org_default")
     session.current_url = "https://gated-site.com"
     session.challenge_count = 1
 

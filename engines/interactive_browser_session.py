@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import subprocess
+import hashlib
 import time
 import urllib.request
 from pathlib import Path
@@ -21,6 +22,7 @@ from net.fetcher import _check_ip, SafeFetcher, SSRFSecurityError
 from net.process_supervisor import ProcessSupervisor
 from net.validate import clean_domain
 from database.db import get_db
+from security.crypto import encrypt_secret
 
 
 class InteractiveBrowserSession:
@@ -340,8 +342,8 @@ class InteractiveBrowserSession:
                     (
                         org_id,
                         domain.lower().strip(),
-                        json.dumps(cookies or {}),
-                        json.dumps(storage_state or {}),
+                        encrypt_secret(json.dumps(cookies or {})),
+                        encrypt_secret(json.dumps(storage_state or {})),
                         operator_id,
                     ),
                 )
@@ -367,8 +369,10 @@ class InteractiveBrowserSession:
 _active_sessions: Dict[str, InteractiveBrowserSession] = {}
 
 
-def get_browser_session(session_id: str = "default_session") -> InteractiveBrowserSession:
-    """Retrieves or instantiates an interactive browser session."""
-    if session_id not in _active_sessions:
-        _active_sessions[session_id] = InteractiveBrowserSession(session_id=session_id)
-    return _active_sessions[session_id]
+def get_browser_session(session_id: str = "default_session", org_id: str = "org_default") -> InteractiveBrowserSession:
+    """Retrieves or creates a browser session. One workspace can never pick up another's."""
+    # Hashed: the caller's text is never used as a folder name.
+    key = hashlib.sha256(f"{org_id}\0{session_id}".encode()).hexdigest()[:32]
+    if key not in _active_sessions:
+        _active_sessions[key] = InteractiveBrowserSession(session_id=key)
+    return _active_sessions[key]

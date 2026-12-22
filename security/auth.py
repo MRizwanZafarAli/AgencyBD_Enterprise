@@ -23,7 +23,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Dict, Any
 
 import jwt
-from fastapi import HTTPException, Depends
+from fastapi import HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
@@ -175,8 +175,23 @@ def _session_is_current(org_id: str, role: str, issued_at: float) -> bool:
     return changed is None or issued_at >= changed
 
 
+# Tiers that may look but never change anything, whatever a single route forgets to check.
+READ_ONLY_ROLES = {"auditor"}
+# Requests sent as POST that only read.
+READ_ONLY_SAFE_POSTS = {"/api/search/parse"}
+
+
+def _refuse_read_only_writes(principal: "Principal", request: Optional[Request]) -> None:
+    if request is None or principal.role not in READ_ONLY_ROLES:
+        return
+    if request.method in ("GET", "HEAD", "OPTIONS") or request.url.path.startswith("/api/auth/") or request.url.path in READ_ONLY_SAFE_POSTS:
+        return
+    raise HTTPException(status_code=403, detail="Access forbidden: this sign-in is read-only.")
+
+
 def get_current_principal(
-    auth_creds: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer)
+    auth_creds: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
+    request: Request = None
 ) -> Principal:
     """Resolves the caller from a Bearer session token; otherwise 401. An X-API-Key header is not a credential."""
     if auth_creds and auth_creds.credentials:
@@ -187,13 +202,15 @@ def get_current_principal(
         org = payload.get("org_id") or DEFAULT_ORG_ID
         if not _session_is_current(org, role, float(payload["iat"])):
             raise HTTPException(status_code=401, detail="This session ended because the password was changed. Sign in again.", headers=_AUTH_HEADERS)
-        return Principal(
+        principal = Principal(
             user_id=str(payload["sub"]),
             org_id=org,
             role=role,
             permissions=ROLE_PERMISSIONS[role],
             auth_method="jwt"
         )
+        _refuse_read_only_writes(principal, request)
+        return principal
 
     raise HTTPException(
         status_code=401,

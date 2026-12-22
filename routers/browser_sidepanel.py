@@ -44,7 +44,7 @@ class ResolveChallengeRequest(BaseModel):
 @router.post("/scrape")
 def execute_universal_scrape(
     req: ScrapeRequest,
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """
     Executes sovereign universal scraping on target URL/domain.
@@ -106,7 +106,7 @@ class BulkScrapeRequest(BaseModel):
 @router.post("/bulk-scrape")
 def start_bulk_scrape(
     req: BulkScrapeRequest,
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """Queues an async background bulk-scrape job and returns job_id immediately."""
     import secrets as _sec
@@ -205,13 +205,13 @@ def get_saved_scrape(
 @router.post("/session/navigate")
 def navigate_browser_sidepanel(
     req: BrowserNavigateRequest,
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """
     Drives the headless browser session, renders DOM, checks for anti-bot challenges,
     and returns a live viewport screenshot data URI for the slide-out sidepanel.
     """
-    session = get_browser_session(req.session_id)
+    session = get_browser_session(req.session_id, principal.org_id)
     try:
         nav_res = session.navigate(req.target, viewport=req.viewport)
         return {
@@ -227,13 +227,13 @@ def navigate_browser_sidepanel(
 @router.post("/session/launch-headed")
 def launch_headed_chrome_window(
     req: LaunchHeadedRequest,
-    principal: Principal = Depends(require_permission("lead:write")),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """
     One-click popout launcher: launches an isolated, physical Chrome window on the host machine
     with its own sandboxed profile directory for manual human-in-the-loop intervention.
     """
-    session = get_browser_session(req.session_id)
+    session = get_browser_session(req.session_id, principal.org_id)
     res = session.launch_headed_window(url=req.target)
     return {
         "ok": res.get("status") in ("launched", "success"),
@@ -244,13 +244,13 @@ def launch_headed_chrome_window(
 @router.post("/session/resolve")
 def resolve_human_challenge(
     req: ResolveChallengeRequest,
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """
     Marks that the human operator has solved the captcha or 2FA challenge,
     saving session cookies and allowing autonomous scraping to resume.
     """
-    session = get_browser_session(req.session_id)
+    session = get_browser_session(req.session_id, principal.org_id)
     res = session.resolve_challenge(operator_id=principal.user_id, org_id=principal.org_id)
     return {
         "ok": True,
@@ -263,7 +263,7 @@ def get_session_clearance_status(
     session_id: str = Query(default="default_session"),
     target: Optional[str] = Query(default=None),
     auto_resume: bool = Query(default=True),
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """
     Intelligent Bot Challenge Radar & Clearance Verifier.
@@ -271,7 +271,7 @@ def get_session_clearance_status(
     If cleared and auto_resume=True, automatically executes Fit-Markdown scrape and persists the result.
     If re-challenged on subsequent pages, detects and returns re_challenged=True.
     """
-    session = get_browser_session(session_id)
+    session = get_browser_session(session_id, principal.org_id)
     target_url = target or session.current_url
     if not target_url:
         return {"ok": False, "cleared": False, "message": "No target URL provided"}
@@ -303,10 +303,10 @@ def get_session_clearance_status(
 @router.post("/session/auto-resume")
 def trigger_auto_resume(
     req: ResolveChallengeRequest,
-    principal: Principal = Depends(get_current_principal),
+    principal: Principal = Depends(require_permission("leads:write")),
 ) -> Dict[str, Any]:
     """Manually or programmatically triggers auto-resume on the session once cleared."""
-    session = get_browser_session(req.session_id)
+    session = get_browser_session(req.session_id, principal.org_id)
     target_url = req.domain or session.current_url
     resume_res = session.auto_resume_and_scrape(target_url, org_id=principal.org_id)
     return {
