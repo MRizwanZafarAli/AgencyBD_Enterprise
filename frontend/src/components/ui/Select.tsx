@@ -31,7 +31,7 @@ export const Select: FC<{
   title,
 }) => {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean }>({ top: 0, left: 0, width: 180, up: false });
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; up: boolean }>({ top: 0, left: 0, width: 180, maxHeight: 256, up: false });
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -42,13 +42,17 @@ export const Select: FC<{
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    // Open towards the side with room, and never let the list leave the window.
     const spaceBelow = window.innerHeight - r.bottom;
-    const estHeight = Math.min(260, options.length * 36 + 16);
-    const up = spaceBelow < estHeight && r.top > estHeight;
+    const spaceAbove = r.top;
+    const estHeight = Math.min(256, options.length * 36 + 16);
+    const up = spaceBelow < estHeight + 12 && spaceAbove > spaceBelow;
+    const clamp = (y: number) => Math.min(Math.max(y, 8), window.innerHeight - 8);
     setPos({
-      top: up ? r.top - 6 : r.bottom + 6,
+      top: clamp(up ? r.top - 6 : r.bottom + 6),
       left: Math.min(r.left, window.innerWidth - Math.max(r.width, 180) - 12),
       width: Math.max(r.width, 150),
+      maxHeight: Math.max(80, Math.min(256, (up ? spaceAbove : spaceBelow) - 14)),
       up,
     });
   };
@@ -72,7 +76,11 @@ export const Select: FC<{
     window.addEventListener('scroll', onScrollOrResize, true);
     window.addEventListener('resize', onScrollOrResize);
     document.addEventListener('keydown', onKey);
+    // Content loading above the button moves it without any scroll or resize of the window.
+    const reflow = new ResizeObserver(onScrollOrResize);
+    reflow.observe(document.body);
     return () => {
+      reflow.disconnect();
       document.removeEventListener('mousedown', onDocDown);
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
@@ -136,14 +144,15 @@ export const Select: FC<{
             role="listbox"
             style={{
               position: 'fixed',
-              top: pos.top,
+              // `bottom`, not a transform: the opening animation overrides any transform set here.
+              ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
               left: Math.max(8, pos.left),
               minWidth: pos.width,
               maxWidth: 'calc(100vw - 16px)',
-              transform: pos.up ? 'translateY(-100%)' : undefined,
               zIndex: 140,
+              maxHeight: pos.maxHeight,
             }}
-            className="max-h-64 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5 animate-scale-in"
+            className="overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5 animate-scale-in"
           >
             {options.map((o) => {
               const selected = String(o.value) === String(value);
@@ -152,6 +161,7 @@ export const Select: FC<{
                   key={String(o.value)}
                   type="button"
                   role="option"
+                  data-value={String(o.value)}
                   aria-selected={selected}
                   disabled={o.disabled}
                   onClick={() => {
