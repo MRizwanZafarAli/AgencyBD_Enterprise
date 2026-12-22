@@ -1,0 +1,9 @@
+{
+  "name": "AgencyBD",
+  "short_name": "AgencyBD",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14110a",
+  "theme_color": "#14110a",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

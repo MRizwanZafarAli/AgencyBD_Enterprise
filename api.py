@@ -1653,6 +1653,7 @@ from routers.invoices import router as invoices_router
 from routers.outcomes import router as outcomes_router
 from routers.meetings import router as meetings_router
 from routers.accounts import router as accounts_router
+from routers.client_portal import router as client_portal_router
 app.include_router(proposals_smartlinks_router)
 app.include_router(report_shares_router)
 app.include_router(lead_import_router)
@@ -1660,6 +1661,7 @@ app.include_router(invoices_router)
 app.include_router(outcomes_router)
 app.include_router(meetings_router)
 app.include_router(accounts_router)
+app.include_router(client_portal_router)
 from routers.tenders import router as tenders_router
 app.include_router(tenders_router)
 

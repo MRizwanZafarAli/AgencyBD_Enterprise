@@ -4,6 +4,7 @@ Uses SQLite with Write-Ahead Logging (WAL), connection timeout pooling,
 foreign key cascades, and cryptographic audit logging for unhackable data integrity.
 """
 
+import logging
 import sqlite3
 import threading
 import json
@@ -12,6 +13,15 @@ from contextlib import contextmanager
 from pathlib import Path
 from config.settings import DB_PATH
 from database.security_vault import SecurityVault
+
+def _upgrade(cursor, sql: str) -> None:
+    """One schema upgrade step. "Already done" is expected on every later start; anything else is recorded as an error."""
+    try:
+        cursor.execute(sql)
+    except sqlite3.DatabaseError as exc:
+        if not any(t in str(exc).lower() for t in ("duplicate column", "already exists")):
+            logging.getLogger("AgencyBD.db").error("database upgrade step failed: %s | %s", exc, " ".join(sql.split())[:120])
+
 
 def init_db():
     """Initializes tables, indexes, and cryptographic security extensions."""
@@ -500,28 +510,16 @@ def init_db():
 
 
     # Composite Unique Index Migrations (Multi-Tenant Isolation)
-    try:
-        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_org_domain ON leads(org_id, domain);")
-    except Exception:
-        pass
+    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_org_domain ON leads(org_id, domain);")
 
-    try:
-        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_org_email ON decision_makers(org_id, email);")
-    except Exception:
-        pass
+    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_org_email ON decision_makers(org_id, email);")
 
     # Safe Schema Migrations: Ensure record_hash and org_id exist across tables
     for tbl in ["leads", "tech_audits", "meeting_bookings"]:
-        try:
-            cursor.execute(f"ALTER TABLE {tbl} ADD COLUMN record_hash TEXT;")
-        except Exception:
-            pass
+        _upgrade(cursor, f"ALTER TABLE {tbl} ADD COLUMN record_hash TEXT;")
 
     for tbl in ["leads", "tech_audits", "decision_makers", "outreach_sequences", "inbound_replies", "meeting_bookings", "suppression_vault", "audit_trail"]:
-        try:
-            cursor.execute(f"ALTER TABLE {tbl} ADD COLUMN org_id TEXT DEFAULT 'org_default';")
-        except Exception:
-            pass
+        _upgrade(cursor, f"ALTER TABLE {tbl} ADD COLUMN org_id TEXT DEFAULT 'org_default';")
 
     # Proposal grounding columns (added after first release) and opportunity de-duplication
     for stmt in (
@@ -529,10 +527,7 @@ def init_db():
         "ALTER TABLE proposals ADD COLUMN cited_assets_json TEXT;",
         "ALTER TABLE portfolio_assets ADD COLUMN source_url TEXT;",
     ):
-        try:
-            cursor.execute(stmt)
-        except Exception:
-            pass
+        _upgrade(cursor, stmt)
     for stmt in (
         "ALTER TABLE services ADD COLUMN service_key TEXT;",
         "ALTER TABLE opportunities ADD COLUMN url TEXT;",
@@ -542,10 +537,7 @@ def init_db():
         "ALTER TABLE mailboxes ADD COLUMN esp TEXT;",
         "ALTER TABLE mailboxes ADD COLUMN skip_warmup INTEGER DEFAULT 0;",
     ):
-        try:
-            cursor.execute(stmt)
-        except Exception:
-            pass
+        _upgrade(cursor, stmt)
     cursor.executescript("""
     CREATE TABLE IF NOT EXISTS mailbox_credentials (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1146,14 +1138,19 @@ def init_db():
         "ALTER TABLE interactive_proposals ADD COLUMN signed_user_agent TEXT;",
         "ALTER TABLE interactive_proposals ADD COLUMN terms_sha256 TEXT;",
     ):
-        try:
-            cursor.execute(stmt)
-        except Exception:
-            pass
+        _upgrade(cursor, stmt)
     cursor.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS idx_opp_org_source_ext
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS portal_links (
+        token TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL,
+        lead_id INTEGER NOT NULL,
+        expires_at TIMESTAMP NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )""")
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS app_errors (
         source TEXT NOT NULL,
@@ -1234,10 +1231,7 @@ def init_db():
         "ALTER TABLE mailboxes ADD COLUMN reply_checked_at TIMESTAMP",
         "ALTER TABLE mailboxes ADD COLUMN reply_error TEXT DEFAULT ''",
     ):
-        try:
-            cursor.execute(sql)
-        except Exception:
-            pass
+        _upgrade(cursor, sql)
     conn.commit()
     conn.close()
 

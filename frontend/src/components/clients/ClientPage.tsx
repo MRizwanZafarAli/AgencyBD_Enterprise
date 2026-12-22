@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ClientExtras } from './ClientExtras';
 import { Owner } from './Owner';
 import { Meetings } from './Meetings';
 import { Invoices } from './Invoices';
@@ -296,6 +297,7 @@ export const ClientPage: FC<{
 
           <AccountIqAndProposals leadId={d.lead.id} companyName={d.lead.company_name} />
           <Owner leadId={d.lead.id} />
+          <ClientExtras leadId={d.lead.id} />
           <Meetings leadId={d.lead.id} />
           <Invoices leadId={d.lead.id} />
           <ClientNotes leadId={d.lead.id} />

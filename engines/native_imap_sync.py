@@ -15,6 +15,7 @@ from agents.reply_agent import ReplyAgent
 from core.hooks import event_bus
 from database.db import get_db
 from net.validate import is_valid_hostname
+from workflows import client_notes, later
 from core import errorlog
 
 logger = logging.getLogger("AgencyBD.imap_sync")
@@ -126,6 +127,15 @@ class NativeImapSyncEngine:
                     (org_id, clean_sender),
                 )
                 conn.commit()
+
+        if lead_id and cat_lower != "unsubscribe":
+            own_words = InboundWebhookRouter.strip_email_quotes(body or "")
+            due = later.follow_up_date(own_words)
+            if due:
+                try:
+                    client_notes.add(org_id, lead_id, "task", f"They asked to be contacted later: {own_words[:300]}", due.isoformat(), "reply_reader")
+                except Exception:
+                    logger.exception("could not create the follow-up task")
 
         with get_db() as conn:
             cur = conn.execute(
