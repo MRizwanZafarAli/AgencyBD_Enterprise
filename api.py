@@ -227,6 +227,7 @@ def whoami(principal: Principal = Depends(get_current_principal)):
     """Returns the identity behind the presented session token (used by the UI to validate a session)."""
     return {
         "user_id": principal.user_id,
+        "name": accounts.display_name(principal.org_id, principal.user_id),
         "org_id": principal.org_id,
         "role": principal.role,
         "permissions": principal.permissions,
@@ -1340,6 +1341,7 @@ from routers.invoices import router as invoices_router
 from routers.outcomes import router as outcomes_router
 from routers.meetings import router as meetings_router
 from routers.accounts import router as accounts_router
+from security import accounts
 from routers.company_hunt import router as company_hunt_router, _DEMO_SITES
 from routers.native_tools import router as native_tools_router
 from routers.client_portal import router as client_portal_router

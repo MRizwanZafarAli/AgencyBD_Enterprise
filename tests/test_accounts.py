@@ -92,3 +92,12 @@ def test_one_owner_per_client(env):
     assert c.put(url, json={"user_id": b}, headers=one).status_code == 403
     assert c.get(url, headers=two).json() == {"owner_user_id": a, "owner_name": "Rep1"}
     assert c.put(url, json={"user_id": b}, headers=admin).status_code == 200
+
+
+def test_the_read_only_tier_can_turn_on_its_own_second_step_but_change_nothing_else(env):
+    c, org, admin, account, login = env
+    account("aud", "auditor")
+    session = bearer(login("aud"))
+    assert c.post("/api/auth/me/second-step", headers=session).status_code == 200
+    assert c.put("/api/clients/1/owner", json={"user_id": None}, headers=session).status_code == 403
+    assert c.get("/api/auth/me", headers=session).json()["name"] == "Aud"

@@ -46,6 +46,15 @@ def get(org: str, user_id: int):
         return db.execute("SELECT * FROM users WHERE id = ? AND org_id = ?", (user_id, org)).fetchone()
 
 
+def display_name(org: str, subject: str) -> str:
+    """The person's name for a named account; the sign-in id otherwise."""
+    if subject.startswith(PREFIX):
+        row = get(org, int(subject[len(PREFIX):]))
+        if row:
+            return row["display_name"]
+    return subject
+
+
 def list_users(org: str) -> List[Dict[str, Any]]:
     with get_db() as db:
         return [_public(r) for r in db.execute("SELECT * FROM users WHERE org_id = ? ORDER BY active DESC, username", (org,))]

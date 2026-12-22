@@ -1,5 +1,6 @@
 import { test, expect, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { createHmac } from 'node:crypto';
 import type { Page } from '@playwright/test';
 
 const PASSWORDS: Record<string, string> = JSON.parse(process.env.E2E_PASSWORDS ?? '{}');
@@ -1128,4 +1129,74 @@ test('today: the weekly scorecard compares with last week and shows a rate only 
   await page.reload();
   await expect(page.getByText(/Activity metrics populate as you save leads/)).toBeVisible();
   await expect(card.getByText('Reply rate')).toHaveCount(0);                                          // no emails sent, so no invented 0%
+});
+
+/** The 6-digit code an authenticator app would show for a base32 key. */
+function authenticatorCode(key: string, step = Math.floor(Date.now() / 30000)) {
+  const bits = [...key].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const bytes = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac('sha1', bytes).update(counter).digest();
+  const at = mac[mac.length - 1] & 0x0f;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1000000).padStart(6, '0');
+}
+
+test('named account: created in settings, signs in with its own password and a second step, and can own a client', async ({ page, request }) => {
+  const headers = await sessionHeaders(request);
+  const username = `pat${Date.now()}`;
+  const password = 'Own-Account-Test-42-Words';
+  await signIn(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Settings/ }).click();
+  await page.getByRole('button', { name: /^People and accounts/ }).first().click();
+  await page.getByLabel('New username').fill(username);
+  await page.getByLabel("Person's name").fill(username);
+  await page.getByLabel('First password').fill(password);
+  await choose(page.getByLabel('Account tier'), 'growth_lead');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByText('Account created.')).toBeVisible();
+
+  const lead = await (await request.post('/api/pipeline/deals/create', { headers, data: { company_name: `Owned ${username}`, domain: `${username}.example` } })).json();
+
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Use my own account' }).click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#main')).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Clients/ }).click();
+  await page.getByRole('button', { name: /^Leads Inbox/ }).click();
+  await page.getByRole('button', { name: new RegExp(`Owned ${username}`) }).first().click();
+  await page.getByLabel('Client owner').click();
+  await page.getByRole('option', { name: username }).click();
+  await expect(page.getByLabel('Client owner')).toContainText(username);
+  await page.getByRole('button', { name: 'New client page link' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '/c/' })).toBeVisible();
+  await page.getByRole('button', { name: 'Make monthly report' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'two completed checks' })).toBeVisible();
+
+  // turn on the second step, then prove the password alone is no longer enough
+  await page.getByRole('button', { name: /^Close/ }).first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // a Growth lead has no Settings screen, so this lives in the account menu
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Your second sign-in step' }).click();
+  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
+  const key = (await page.locator('form code').textContent())!.trim();
+  await page.getByLabel('Code from your app').fill(authenticatorCode(key, Math.floor(Date.now() / 30000) - 1));
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Second step is on.')).toBeVisible();
+
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Use my own account' }).click();
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: '6-digit code' })).toBeVisible();
+  await page.getByLabel('Authenticator code').fill(authenticatorCode(key));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#main')).toBeVisible();
 });

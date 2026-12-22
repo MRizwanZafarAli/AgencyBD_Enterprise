@@ -20,8 +20,8 @@ export const SecurityPanel: FC<{ me: Me; onSignOut: () => void }> = ({ me, onSig
     <div className="space-y-5">
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="h-11 w-11 rounded-full bg-slate-800 text-slate-100 text-sm font-semibold flex items-center justify-center" aria-hidden="true">{me.user_id.slice(0, 2).toUpperCase()}</span>
-          <div className="mr-auto min-w-0"><div className="text-sm font-semibold text-white truncate">{me.user_id}</div><div className="text-xs text-slate-400">{me.role.replace('_', ' ')} · workspace {me.org_id} · signed in with {me.auth_method === 'jwt' ? 'a token' : 'an API key'}</div></div>
+          <span className="h-11 w-11 rounded-full bg-slate-800 text-slate-100 text-sm font-semibold flex items-center justify-center" aria-hidden="true">{(me.name ?? me.user_id).slice(0, 2).toUpperCase()}</span>
+          <div className="mr-auto min-w-0"><div className="text-sm font-semibold text-white truncate">{me.name ?? me.user_id}</div><div className="text-xs text-slate-400">{me.role.replace('_', ' ')} · workspace {me.org_id} · signed in with {me.auth_method === 'jwt' ? 'a token' : 'an API key'}</div></div>
           <Button onClick={onSignOut}><LogOut className="h-4 w-4" />Sign out</Button>
         </div>
       </Card>

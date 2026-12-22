@@ -510,9 +510,7 @@ def init_db():
 
 
     # Composite Unique Index Migrations (Multi-Tenant Isolation)
-    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_org_domain ON leads(org_id, domain);")
 
-    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_org_email ON decision_makers(org_id, email);")
 
     # Safe Schema Migrations: Ensure record_hash and org_id exist across tables
     for tbl in ["leads", "tech_audits", "meeting_bookings"]:
@@ -520,6 +518,10 @@ def init_db():
 
     for tbl in ["leads", "tech_audits", "decision_makers", "outreach_sequences", "inbound_replies", "meeting_bookings", "suppression_vault", "audit_trail"]:
         _upgrade(cursor, f"ALTER TABLE {tbl} ADD COLUMN org_id TEXT DEFAULT 'org_default';")
+
+    # after the org_id columns above exist, so a brand-new database gets them on the first start
+    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_leads_org_domain ON leads(org_id, domain);")
+    _upgrade(cursor, "CREATE UNIQUE INDEX IF NOT EXISTS idx_dm_org_email ON decision_makers(org_id, email);")
 
     # Proposal grounding columns (added after first release) and opportunity de-duplication
     for stmt in (

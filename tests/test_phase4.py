@@ -63,3 +63,14 @@ def test_an_ask_me_later_reply_creates_one_dated_task():
     with get_db() as db:
         tasks = db.execute("SELECT body, due_date FROM client_notes WHERE org_id = ? AND kind = 'task'", (org,)).fetchall()
     assert len(tasks) == 1 and "next month" in tasks[0]["body"] and "two weeks" not in tasks[0]["body"]
+
+
+def test_a_brand_new_database_upgrades_without_errors(tmp_path, monkeypatch, caplog):
+    import database.db as dbm
+    monkeypatch.setattr(dbm, "DB_PATH", tmp_path / "new.db")
+    with caplog.at_level("ERROR", logger="AgencyBD.db"):
+        dbm.init_db()
+    assert not [r.getMessage() for r in caplog.records]
+    import sqlite3
+    names = {r[0] for r in sqlite3.connect(tmp_path / "new.db").execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert {"idx_leads_org_domain", "idx_dm_org_email"} <= names

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FC, ReactNode } from 'react';
-import { Inbox, PanelRight, Radio, Search, Users, Wrench, Settings, X, PanelLeftClose, PanelLeftOpen, LogOut, Keyboard, ChevronsUpDown, Mail } from 'lucide-react';
+import { Inbox, PanelRight, Radio, Search, Users, Wrench, Settings, X, PanelLeftClose, PanelLeftOpen, LogOut, Keyboard, ShieldCheck, ChevronsUpDown, Mail } from 'lucide-react';
 import type { Surface } from '../../types';
 import type { Me } from '../../lib/api';
+import { createPortal } from 'react-dom';
+import { Drawer } from '../ui';
+import { SecondStep } from '../settings/SecondStep';
 
 interface NavDef { id: Surface; label: string; hint: string; icon: ReactNode; key: string }
 const WORKSPACE: NavDef[] = [
@@ -55,6 +58,7 @@ const Group: FC<{ title: string; collapsed: boolean; children: ReactNode }> = ({
 const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }> = (p) => {
   const { collapsed } = p;
   const [menu, setMenu] = useState(false);
+  const [security, setSecurity] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setMenu(false); };
@@ -62,7 +66,8 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
     return () => document.removeEventListener('mousedown', close);
   }, []);
   const go = (s: Surface) => { p.onNavigate(s); p.setMobileMenuOpen(false); };
-  const initials = p.identity.user_id.slice(0, 2).toUpperCase();
+  const who = p.identity.name ?? p.identity.user_id;
+  const initials = who.slice(0, 2).toUpperCase();
   const role = p.identity.role;
   const workspaceItems = WORKSPACE.filter((i) => (role === 'auditor' ? i.id === 'today' || i.id === 'clients' || i.id === 'email' : true));
   const adminItems = ADMIN.filter(() => role === 'super_admin');
@@ -100,6 +105,8 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
 
       {p.halted && !collapsed && <div className="mx-3 mb-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-300">Sending is stopped</div>}
 
+      {security && createPortal(<Drawer open title="Your second sign-in step" onClose={() => setSecurity(false)}><SecondStep /></Drawer>, document.body)}
+
       <div className="border-t border-slate-800/80 p-3 space-y-1 relative" ref={ref}>
         {!p.inDrawer && (
           <button onClick={p.onToggleCollapsed} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
@@ -111,13 +118,14 @@ const SidebarBody: FC<SidebarProps & { collapsed: boolean; inDrawer?: boolean }>
         <button onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} aria-label="Account menu"
           className={`group relative w-full flex items-center ${collapsed ? 'justify-center' : 'gap-3 px-2'} h-12 rounded-lg hover:bg-slate-900/70`}>
           <span className="h-8 w-8 rounded-full bg-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-center shrink-0">{initials}</span>
-          {!collapsed && <><span className="flex-1 min-w-0 text-left"><span className="block text-sm text-slate-100 truncate">{p.identity.user_id}</span><span className="block text-[11px] text-slate-500 truncate">{p.identity.role.replace('_', ' ')}</span></span><ChevronsUpDown className="h-4 w-4 text-slate-500" /></>}
-          {collapsed && <Tip text={`${p.identity.user_id} (${p.identity.role})`} />}
+          {!collapsed && <><span className="flex-1 min-w-0 text-left"><span className="block text-sm text-slate-100 truncate">{who}</span><span className="block text-[11px] text-slate-500 truncate">{p.identity.role.replace('_', ' ')}</span></span><ChevronsUpDown className="h-4 w-4 text-slate-500" /></>}
+          {collapsed && <Tip text={`${who} (${p.identity.role})`} />}
         </button>
         {menu && (
           <div role="menu" className={`absolute z-[80] bottom-full mb-2 ${collapsed ? 'left-2 w-56' : 'left-3 right-3'} rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-1.5 text-xs animate-pop`} style={{ backgroundColor: 'var(--app-surface-solid, #0f172a)' }}>
-            <div className="px-2.5 py-2"><div className="text-slate-100 font-medium truncate">{p.identity.user_id}</div><div className="text-slate-400">{p.identity.role.replace('_', ' ')} · {p.identity.org_id === 'org_default' ? 'Default Workspace' : p.identity.org_id}</div></div>
+            <div className="px-2.5 py-2"><div className="text-slate-100 font-medium truncate">{who}</div><div className="text-slate-400">{p.identity.role.replace('_', ' ')} · {p.identity.org_id === 'org_default' ? 'Default Workspace' : p.identity.org_id}</div></div>
             <button role="menuitem" onClick={() => { setMenu(false); p.onHelp(); }} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60"><Keyboard className="h-3.5 w-3.5" />Keyboard shortcuts<kbd className="ml-auto font-mono text-[10px] text-slate-500">?</kbd></button>
+            <button role="menuitem" onClick={() => { setMenu(false); setSecurity(true); }} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60"><ShieldCheck className="h-3.5 w-3.5" />Your second sign-in step</button>
             <button role="menuitem" onClick={p.onSignOut} className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60"><LogOut className="h-3.5 w-3.5" />Sign out</button>
           </div>)}
       </div>

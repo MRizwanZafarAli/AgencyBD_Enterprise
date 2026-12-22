@@ -76,7 +76,7 @@ def _account_login(body: LoginBody, ip: str) -> Dict[str, Any]:
     subject = f"{accounts.PREFIX}{row['id']}"
     token = SecurityService.create_jwt_token(user_id=subject, org_id=org, role=row["role"], expires_delta=timedelta(hours=JWT_EXPIRATION_HOURS))
     return {"token": token, "expires_in": JWT_EXPIRATION_HOURS * 3600,
-            "me": {"user_id": subject, "org_id": org, "role": row["role"], "permissions": ROLE_PERMISSIONS[row["role"]], "auth_method": "jwt"}}
+            "me": {"user_id": subject, "name": row["display_name"], "org_id": org, "role": row["role"], "permissions": ROLE_PERMISSIONS[row["role"]], "auth_method": "jwt"}}
 
 
 @router.get("/passwords")

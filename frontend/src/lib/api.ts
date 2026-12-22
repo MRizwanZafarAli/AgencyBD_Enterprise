@@ -6,6 +6,7 @@ export const UNAUTHORIZED_EVENT = 'agencybd:unauthorized';
 
 export interface Me {
   user_id: string;
+  name?: string;
   org_id: string;
   role: string;
   permissions: string[];

@@ -128,7 +128,7 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
             {busy ? 'Checking…' : <>Sign in<ArrowRight className="h-4 w-4" /></>}
           </button>
           <button type="button" className="w-full text-xs text-indigo-300 hover:underline" onClick={() => { setOwn((v) => !v); setError(''); }}>
-            {own ? 'Use a shared tier password instead' : 'Sign in with my own account'}
+            {own ? 'Use a shared tier password instead' : 'Use my own account'}
           </button>
 
           <p className="text-[11px] text-slate-500">
