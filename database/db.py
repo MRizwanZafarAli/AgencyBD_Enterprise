@@ -1154,6 +1154,18 @@ def init_db():
         CREATE UNIQUE INDEX IF NOT EXISTS idx_opp_org_source_ext
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
     """)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS report_shares (
+        token TEXT PRIMARY KEY,
+        org_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        created_by TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        expires_at TIMESTAMP NOT NULL,
+        revoked_at TIMESTAMP,
+        views INTEGER NOT NULL DEFAULT 0,
+        last_viewed_at TIMESTAMP
+    )""")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_approvals_decision ON approvals(org_id, decision);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(org_id, status);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_outbound_drafts_status ON outbound_drafts(org_id, status, sent_at);")

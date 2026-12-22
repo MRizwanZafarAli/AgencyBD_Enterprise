@@ -123,3 +123,6 @@ table{{width:100%;border-collapse:collapse}} th,td{{text-align:left;vertical-ali
             if proc.returncode == 0 and pdf_path.exists():
                 result["pdf_filename"] = pdf_path.name
         return result
+
+
+client_report = ClientReport()           # shared by the API and the prospect links

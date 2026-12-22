@@ -1646,7 +1646,9 @@ app.include_router(swarm_router)
 from routers.browser_sidepanel import router as browser_sidepanel_router
 app.include_router(browser_sidepanel_router)
 from routers.proposals_smartlinks import router as proposals_smartlinks_router
+from routers.report_shares import router as report_shares_router
 app.include_router(proposals_smartlinks_router)
+app.include_router(report_shares_router)
 from routers.tenders import router as tenders_router
 app.include_router(tenders_router)
 
@@ -1655,14 +1657,13 @@ from orchestrator.autopilot import DiscoveryRun
 from orchestrator import jobs as discovery_jobs
 from intel import lead_priority
 from intel.comparison import compare_domains
-from reports.client_report import ClientReport
+from reports.client_report import client_report
 from reports.deck_generator import ExecutiveDeckGenerator
 from routers.system import build_checks
 from workflows.inbox import WorkItemRepository
 from llm.client import LLMGateway
 from outbound.verify import EmailVerificationGate
 
-client_report = ClientReport()
 deck_generator = ExecutiveDeckGenerator()
 
 
@@ -1966,14 +1967,18 @@ def tools_overview(principal: Principal = Depends(require_permission("leads:read
     recent_runs = []
     for a in audits:
         dom = a["domain"]
+        made = sorted(client_report.storage_dir.glob(f"report_{org}_{dom.replace('.', '_')}_*"))
+        page = next((p.name for p in reversed(made) if p.suffix == ".html"), None)
+        pdf = next((p.name for p in reversed(made) if p.suffix == ".pdf"), None)
         recent_runs.append({
             "id": f"audit-{a['id']}",
             "kind": "Site Clinic",
             "target": dom,
             "score": a.get("overall_score"),
             "status": a.get("status") or "completed",
-            "share_url": f"/api/reports/view/report_{org}_{dom.replace('.', '_')}.html",
-            "pdf_url": f"/api/reports/view/report_{org}_{dom.replace('.', '_')}.pdf",
+            "report_file": page,
+            "share_url": f"/api/reports/view/{page}" if page else None,
+            "pdf_url": f"/api/reports/view/{pdf}" if pdf else None,
             "created_at": a.get("created_at"),
         })
     for p in proposals:

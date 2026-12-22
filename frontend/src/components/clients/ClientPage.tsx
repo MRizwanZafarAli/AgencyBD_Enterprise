@@ -5,6 +5,7 @@ import { Badge, Button, Card, Drawer, EmptyState, ScoreBar, Skeletons, field } f
 import { ErrorBanner } from '../shared/ErrorBanner';
 import { VideoStoryboardDrawer } from '../shared/VideoStoryboardDrawer';
 import type { VideoStoryboardData } from '../shared/VideoStoryboardDrawer';
+import { ProspectLink } from '../shared/ProspectLink';
 import { openProtected } from '../../lib/api';
 import { send, useApi } from '../../lib/hooks';
 import { normalizeUrl } from '../../lib/urls';
@@ -73,7 +74,8 @@ export const ClientPage: FC<{
     setNote(r.outcome === 'blocked_by_policy' ? `${OUTCOME.blocked_by_policy}: ${r.reason ?? ''}` : OUTCOME[r.outcome] ?? r.outcome);
     detail.reload();
   });
-  const report = () => run('report', async () => { const r = await send<{ html_filename: string; pdf_filename: string | null }>('/api/reports/client', 'POST', { domain: d!.lead.domain, output_format: 'both' }); await openProtected(`/api/reports/view/${r.pdf_filename ?? r.html_filename}`); });
+  const [reportFile, setReportFile] = useState<{ domain: string; file: string } | null>(null);
+  const report = () => run('report', async () => { const r = await send<{ html_filename: string; pdf_filename: string | null }>('/api/reports/client', 'POST', { domain: d!.lead.domain, output_format: 'both' }); setReportFile({ domain: d!.lead.domain, file: r.html_filename }); await openProtected(`/api/reports/view/${r.pdf_filename ?? r.html_filename}`); });
   const deck = () => run('deck', async () => { const r = await send<{ html_filename: string; pdf_filename: string | null; view_url: string }>('/api/reports/deck', 'POST', { domain: d!.lead.domain, output_format: 'both' }); await openProtected(r.view_url); });
   const openStoryboard = () => run('storyboard', async () => {
     const r = await send<{ status: string; storyboard: VideoStoryboardData }>('/api/reports/video-storyboard', 'POST', {
@@ -149,6 +151,7 @@ export const ClientPage: FC<{
                 {d.audit?.status === 'completed' && <Button small disabled={busy !== ''} onClick={deck}><Presentation className="h-3.5 w-3.5 text-amber-400" />Executive deck</Button>}
                 {d.audit?.status === 'completed' && <Button small disabled={busy !== ''} onClick={openStoryboard}><Video className="h-3.5 w-3.5 text-purple-400" />Video script</Button>}
               </div>
+              {reportFile?.domain === d.lead.domain && <ProspectLink key={reportFile.file} filename={reportFile.file} />}
             </div>
             {!d.has_website ? <p className="text-xs text-slate-400">This business has no website to audit. The pitch is building one; see the opener on its Find result.</p>
               : !d.audit ? <p className="text-xs text-slate-400">Not audited yet. The audit reads the public site (headers, TLS, SEO, accessibility, email DNS, visible software versions) and never tests anything intrusively.</p>

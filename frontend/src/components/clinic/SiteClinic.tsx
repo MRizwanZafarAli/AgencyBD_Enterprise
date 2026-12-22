@@ -5,6 +5,7 @@ import { Badge, Button, Card, Drawer, field } from '../ui';
 import { ErrorBanner } from '../shared/ErrorBanner';
 import { VideoStoryboardDrawer } from '../shared/VideoStoryboardDrawer';
 import type { VideoStoryboardData } from '../shared/VideoStoryboardDrawer';
+import { ProspectLink } from '../shared/ProspectLink';
 import { openProtected } from '../../lib/api';
 import { send } from '../../lib/hooks';
 import { apiFetch, apiErrorMessage } from '../../lib/api';
@@ -73,7 +74,8 @@ export const SiteClinic: FC<{
   const act = async (fn: () => Promise<void>) => { setNote(''); setError(''); try { await fn(); } catch (e) { setError((e as Error).message); } };
   const domain = chart?.resolve.domain ?? '';
   const saveClient = () => act(async () => { const lead = await send<{ id: number }>('/api/pipeline/deals/create', 'POST', { company_name: chart!.resolve.name, domain }); onOpenClient(lead.id); });
-  const report = () => act(async () => { const r = await send<{ html_filename: string; pdf_filename: string | null }>('/api/reports/client', 'POST', { domain, output_format: 'both' }); await openProtected(`/api/reports/view/${r.pdf_filename ?? r.html_filename}`); });
+  const [reportFile, setReportFile] = useState<{ domain: string; file: string } | null>(null);
+  const report = () => act(async () => { const r = await send<{ html_filename: string; pdf_filename: string | null }>('/api/reports/client', 'POST', { domain, output_format: 'both' }); setReportFile({ domain: domain, file: r.html_filename }); await openProtected(`/api/reports/view/${r.pdf_filename ?? r.html_filename}`); });
   const openDeck = () => act(async () => { const r = await send<{ html_filename: string; pdf_filename: string | null; view_url: string }>('/api/reports/deck', 'POST', { domain, output_format: 'both' }); await openProtected(r.view_url); });
   const openVideoStoryboard = () => act(async () => {
     const r = await send<VideoStoryboardData>('/api/native/generate_video_storyboard', 'POST', {
@@ -202,6 +204,7 @@ export const SiteClinic: FC<{
               <Button small onClick={() => onHandoff('compare', domain)}><GitCompare className="h-3.5 w-3.5" />Compare</Button>
               <Button small variant="primary" onClick={saveClient}><UserPlus className="h-3.5 w-3.5" />Save as client</Button>
             </div>
+              {reportFile?.domain === domain && <ProspectLink key={reportFile.file} filename={reportFile.file} />}
           </Card>
           {chart.audit && chart.audit.status === 'unreachable' && <Card><p className="text-sm text-amber-300">The site could not be reached from our servers. One failed check is not proof it is down, so nothing was scored.</p></Card>}
           <BlockedNotice chart={chart} onOpenScraper={onOpenScraper} />

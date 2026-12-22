@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ProspectLink } from '../components/shared/ProspectLink';
+import { openProtected } from '../lib/api';
 import type { ReactNode } from 'react';
 import type { FC } from 'react';
 import {
@@ -61,7 +63,8 @@ interface ToolsOverview {
     target: string;
     score: number | null;
     status: string;
-    share_url: string;
+    share_url: string | null;
+    report_file?: string | null;
     pdf_url: string | null;
     created_at: string;
   }>;
@@ -340,27 +343,17 @@ export const Tools: FC<{
                     <td className="py-2 px-3"><Badge tone="neutral">{r.status}</Badge></td>
                     <td className="py-2 pl-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        <Button
-                          small
-                          variant="secondary"
-                          onClick={() => {
-                            const full = `${window.location.origin}${r.share_url}`;
-                            navigator.clipboard?.writeText(full);
-                            setCopiedId(r.id);
-                            setTimeout(() => setCopiedId(null), 1500);
-                          }}
-                        >
-                          {copiedId === r.id ? <CheckCircle2 className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                          {copiedId === r.id ? 'Copied' : 'Copy Link'}
-                        </Button>
-                        {r.pdf_url && (
-                          <a href={r.pdf_url} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white inline-flex items-center gap-1">
-                            <Download className="h-3 w-3" /> PDF
-                          </a>
+                        {r.report_file && <ProspectLink filename={r.report_file} />}
+                        {!r.report_file && r.share_url?.startsWith('/p/') && (
+                          <Button small variant="secondary" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}${r.share_url}`); setCopiedId(r.id); setTimeout(() => setCopiedId(null), 1500); }}>
+                            {copiedId === r.id ? <CheckCircle2 className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                            {copiedId === r.id ? 'Copied' : 'Copy Link'}
+                          </Button>
                         )}
-                        <a href={r.share_url} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-indigo-300 hover:text-white inline-flex items-center gap-1">
-                          <ExternalLink className="h-3 w-3" /> Open
-                        </a>
+                        {r.pdf_url && <Button small variant="secondary" onClick={() => void openProtected(r.pdf_url!)}><Download className="h-3 w-3" />PDF</Button>}
+                        {r.share_url?.startsWith('/p/') && <a href={r.share_url} target="_blank" rel="noopener noreferrer" className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-indigo-300 inline-flex items-center gap-1"><ExternalLink className="h-3 w-3" />Open</a>}
+                        {r.report_file && <Button small variant="secondary" onClick={() => void openProtected(r.share_url!)}><ExternalLink className="h-3 w-3" />Open</Button>}
+                        {!r.share_url && <span className="text-slate-500">No report made yet</span>}
                       </div>
                     </td>
                   </tr>
