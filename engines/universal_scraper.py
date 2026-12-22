@@ -18,6 +18,7 @@ from engines.native_browser_service import NativeBrowserService
 from net.fetcher import SafeFetcher, SSRFSecurityError
 from net.validate import clean_domain
 from database.db import get_db
+from core import errorlog
 
 logger = get_enterprise_logger("UniversalScraper")
 
@@ -301,7 +302,7 @@ class UniversalScraperEngine:
             from core.hooks import event_bus
             event_bus.emit(HOOK_SCRAPE_REQUESTED, {"url": target_url, "domain": clean_host, "org_id": org_id})
         except Exception:
-            pass
+            errorlog.ignored("engines.universal_scraper:scrape_url")
 
         # 2. Render Virtual DOM
         dom_data = self.browser_service.render_spa_dom(target_url)
@@ -351,7 +352,7 @@ class UniversalScraperEngine:
                     "org_id": org_id,
                 })
             except Exception:
-                pass
+                errorlog.ignored("engines.universal_scraper:scrape_url")
 
         # 4. Generate Clean Fit-Markdown
         soup = self.sanitize_html(html)
@@ -405,7 +406,7 @@ class UniversalScraperEngine:
                 "org_id": org_id,
             })
         except Exception:
-            pass
+            errorlog.ignored("engines.universal_scraper:scrape_url")
 
         return result
 

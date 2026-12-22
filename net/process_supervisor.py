@@ -15,6 +15,7 @@ import sys
 import time
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
+from core import errorlog
 
 
 @dataclass
@@ -101,7 +102,7 @@ class ProcessSupervisor:
                     stdout_bytes = bytearray(stdout_rem or b"")
                     stderr_bytes = bytearray(stderr_rem or b"")
                 except Exception:
-                    pass
+                    errorlog.ignored("net.process_supervisor:run_confined")
 
         except Exception as e:
             returncode = -1
@@ -152,4 +153,4 @@ class ProcessSupervisor:
             try:
                 proc.kill()
             except Exception:
-                pass
+                errorlog.ignored("net.process_supervisor:_terminate_process_tree")

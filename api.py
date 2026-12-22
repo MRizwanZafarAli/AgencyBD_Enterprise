@@ -75,6 +75,7 @@ async def lifespan(_app: FastAPI):
         lead_worker = _leads.start()                    # idles until a search is saved
     except Exception:
         logger.exception("could not start the lead finder")
+    errorlog.install()
     keeper = None
     try:
         from workflows import housekeeping as _housekeeping
@@ -1028,7 +1029,7 @@ def update_pipeline_deal_stage(req: DealStageUpdateRequest, principal: Principal
         if req.new_stage.lower() == "won":
             dispatch_webhook_event(principal.org_id, "deal.won", {"lead_id": req.lead_id, "stage": "won"})
     except Exception:
-        pass
+        errorlog.ignored("api:update_pipeline_deal_stage")
     return res
 
 
@@ -1055,7 +1056,7 @@ def create_pipeline_deal(req: DealCreateRequest, principal: Principal = Depends(
         from routers.webhooks import dispatch_webhook_event
         dispatch_webhook_event(principal.org_id, "client.created", {"lead_id": lead["id"], "company_name": req.company_name, "domain": req.domain})
     except Exception:
-        pass
+        errorlog.ignored("api:create_pipeline_deal")
     return lead
 
 
@@ -1355,7 +1356,7 @@ def list_opportunities_endpoint(source: Optional[str] = None, type: Optional[str
             cname = (it.get("company_name") or "").strip().lower()
             it["crm_status"] = leads_by_name.get(cname) if cname else None
     except Exception:
-        pass
+        errorlog.ignored("api:list_opportunities_endpoint")
     return items
 
 
@@ -1529,7 +1530,7 @@ def send_proposal_endpoint(proposal_id: int, req: ProposalSendRequest, principal
             })
             channel_record_id = rec.get("id")
         except Exception:
-            pass
+            errorlog.ignored("api:send_proposal_endpoint")
 
         return {
             "ok": True,
@@ -1908,6 +1909,7 @@ def prepare_client(lead_id: int, req: PrepareRequest, principal: Principal = Dep
 
 
 from intel.nlp import parser as nlp_search
+from core import errorlog
 
 
 class ParseRequest(BaseModel):
@@ -2056,6 +2058,12 @@ def view_client_report(filename: str, principal: Principal = Depends(require_per
         clean_html = _re.sub(r"(EST VALUE:\s*\$[0-9,]+|LOST REASON:[^<\n|]+)(\s*\|\s*)?", "", clean_html)
         return HTMLResponse(content=clean_html, headers=sec_headers)
     return FileResponse(path=str(path), media_type="application/pdf", filename=name, headers=sec_headers)
+
+
+@app.get("/api/system/errors")
+def system_errors(principal: Principal = Depends(require_permission("metrics:read"))):
+    """Errors since installation, and errors deliberately survived since the last start."""
+    return errorlog.recent()
 
 
 class AssistantChatRequest(BaseModel):

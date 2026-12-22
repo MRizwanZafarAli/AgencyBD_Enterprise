@@ -23,6 +23,7 @@ from net.process_supervisor import ProcessSupervisor
 from net.validate import clean_domain
 from database.db import get_db
 from security.crypto import encrypt_secret
+from core import errorlog
 
 
 class InteractiveBrowserSession:
@@ -280,7 +281,7 @@ class InteractiveBrowserSession:
                     "challenge_count": self.challenge_count,
                 })
             except Exception:
-                pass
+                errorlog.ignored("engines.interactive_browser_session:auto_resume_and_scrape")
 
             return {
                 "status": "completed",
@@ -307,7 +308,7 @@ class InteractiveBrowserSession:
                     "org_id": org_id,
                 })
             except Exception:
-                pass
+                errorlog.ignored("engines.interactive_browser_session:auto_resume_and_scrape")
 
             return {
                 "status": "re_challenged",

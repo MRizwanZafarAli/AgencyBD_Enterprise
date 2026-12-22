@@ -10,6 +10,7 @@ from alertdesk import engine as alerts
 from database.db import get_db
 from database.models import LeadRepository
 from leadfinder import sources
+from core import errorlog
 
 logger = logging.getLogger("AgencyBD.leadfinder")
 MAX_SEARCHES = 30
@@ -144,7 +145,7 @@ def run_search(org_id: str, search_id: int) -> Dict[str, Any]:
                             if res.get("lead_id"):
                                 auto_played += 1
                         except Exception:
-                            pass
+                            errorlog.ignored("leadfinder.engine:run_search")
         db.execute("UPDATE lead_searches SET last_run_at = ?, last_status = ?, last_detail = ? WHERE id = ?",
                    (now, status, detail or f"{len(found)} found, {new} new" + (f", {auto_played} auto-played." if auto_played else "."), search_id))
         db.commit()
@@ -326,7 +327,7 @@ def bulk_save(org_id: str, hit_ids: List[int]) -> Dict[str, Any]:
             save_to_clients(org_id, int(hid))
             saved += 1
         except Exception:
-            pass
+            errorlog.ignored("leadfinder.engine:bulk_save")
     return {"saved": saved}
 
 

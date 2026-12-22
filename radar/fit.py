@@ -14,6 +14,7 @@ from typing import List, Optional, Set
 
 from database.db import get_db
 import json
+from core import errorlog
 
 WORD = re.compile(r"[a-z0-9][a-z0-9+#.\-]{1,}")
 STOP = {
@@ -139,7 +140,7 @@ def feedback_profile(org_id: str) -> dict:
                     up_companies.add(co)
                 up_terms |= terms
     except Exception:
-        pass
+        errorlog.ignored("radar.fit:feedback_profile")
     return {
         "down_companies": down_companies,
         "up_companies": up_companies,

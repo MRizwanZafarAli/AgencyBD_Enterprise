@@ -12,6 +12,7 @@ from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 from net.fetcher import SafeFetcher
+from core import errorlog
 
 Result = Tuple[bool, str]
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
@@ -74,7 +75,7 @@ def telegram_answer_callback(callback_id: str, text: str = "Noted") -> None:
         try:
             _post(f"https://api.telegram.org/bot{token}/answerCallbackQuery", json_body={"callback_query_id": callback_id, "text": text})
         except Exception:
-            pass
+            errorlog.ignored("alertdesk.channels:telegram_answer_callback")
 
 
 # ------------------------------------------------------------------ ntfy (free, no account)

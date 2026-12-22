@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ErrorLog } from '../components/settings/ErrorLog';
 import { AccountsPanel } from '../components/settings/AccountsPanel';
 import type { FC } from 'react';
 import { Badge, Button, PageHeader, SearchInput } from '../components/ui';
@@ -70,7 +71,7 @@ export const Settings: FC<{ me: Me; section: string; setSection: (s: string) => 
           {section === 'unsub' && <CanSpamVault />}
           {section === 'team' && <EnterpriseRbac selectedTenant={me.org_id} />}
           {section === 'accounts' && <AccountsPanel />}
-          {section === 'security' && <SecurityPanel me={me} onSignOut={onSignOut} />}
+          {section === 'security' && <div className="space-y-4"><SecurityPanel me={me} onSignOut={onSignOut} /><ErrorLog /></div>}
           {section === 'data' && <DataPanel />}
           {section === 'prefs' && <Preferences />}
           {section === 'tour' && <Tour />}

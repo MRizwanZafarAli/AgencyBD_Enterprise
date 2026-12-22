@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from core.logger import get_enterprise_logger
 from database.db import get_db
+from core import errorlog
 
 logger = get_enterprise_logger("SkillFramework")
 
@@ -318,7 +319,7 @@ class WaterfallEnrichmentSkill(BaseSkill):
                         )
                     )
         except Exception:
-            pass
+            errorlog.ignored("core.skills:_execute")
 
         # Fallback / Inferred contact if public scraper found no on-page listing
         if not contacts:

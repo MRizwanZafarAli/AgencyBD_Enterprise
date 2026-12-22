@@ -15,6 +15,7 @@ from agents.inbound_webhook_router import InboundWebhookRouter
 from database.db import get_db
 from net.fetcher import SafeFetcher
 from security.crypto import decrypt_secret
+from core import errorlog
 
 logger = logging.getLogger("AgencyBD.replywatch")
 
@@ -178,7 +179,7 @@ def poll_mailbox(row: Dict[str, Any], connect: Callable[..., Any] = connect_tls)
             try:
                 box.logout()
             except Exception:
-                pass
+                errorlog.ignored("workflows.replywatch:poll_mailbox")
     with get_db() as db:
         db.execute("UPDATE mailboxes SET reply_last_uid = ?, reply_checked_at = CURRENT_TIMESTAMP, reply_error = ? WHERE id = ? AND org_id = ?",
                    (result["last_uid"], error, mailbox_id, org_id))

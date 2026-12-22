@@ -20,6 +20,7 @@ from intel.search import candidate_domains as search_candidates, search_configur
 from intel.site_profile import extract_profile
 from net.fetcher import SafeFetcher, SSRFSecurityError, HostUnreachableError
 from net.validate import clean_domain
+from core import errorlog
 
 LEGAL_WORDS = {"inc", "llc", "ltd", "limited", "corp", "corporation", "co", "company", "gmbh", "plc", "llp", "pty", "sa", "bv", "ag",
                "holdings", "group", "the", "and", "of", "services", "solutions"}
@@ -140,7 +141,7 @@ class CompanyResolver:
                 try:
                     domains = list(dict.fromkeys(search_candidates(name) + domains))[:18]
                 except Exception:
-                    pass  # search is a bonus; guessing + verification still works
+                    errorlog.ignored("intel.resolver:resolve_domain_from_name")  # search is a bonus; guessing + verification still works
             with ThreadPoolExecutor(max_workers=6) as pool:
                 probed = [r for r in pool.map(lambda d: _safe_probe(d, tokens), domains) if r]
             probed.sort(key=lambda r: r["score"], reverse=True)

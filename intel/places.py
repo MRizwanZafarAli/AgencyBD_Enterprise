@@ -7,6 +7,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 import requests
+from core import errorlog
 
 URL = "https://places.googleapis.com/v1/places:searchText"
 FIELDS = "places.id,places.displayName,places.websiteUri,places.formattedAddress,places.businessStatus"
@@ -59,7 +60,7 @@ def geocode_city(city: str) -> Optional[Dict[str, Any]]:
                 "display_name": item.get("display_name"),
             }
     except Exception:
-        pass
+        errorlog.ignored("intel.places:geocode_city")
     return None
 
 
@@ -104,7 +105,7 @@ def fetch_wikidata_website(qid: str) -> Optional[str]:
                 if val and isinstance(val, str) and val.startswith("http"):
                     return val
     except Exception:
-        pass
+        errorlog.ignored("intel.places:fetch_wikidata_website")
     return None
 
 
@@ -209,7 +210,7 @@ def search_osm(category: str, city: str, limit: int = 20) -> list:
                             seen.add(pid)
                             items.append(row)
             except Exception:
-                pass
+                errorlog.ignored("intel.places:search_osm")
 
         if len(items) >= limit:
             break
@@ -226,7 +227,7 @@ def search_osm(category: str, city: str, limit: int = 20) -> list:
                         seen.add(pid)
                         items.append(row)
         except Exception:
-            pass
+            errorlog.ignored("intel.places:search_osm")
 
     return parse_nominatim(items, category, fallback_lat=fallback_lat, fallback_lon=fallback_lon)[:limit]
 

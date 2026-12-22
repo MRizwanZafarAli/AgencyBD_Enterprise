@@ -14,6 +14,7 @@ from connectors.social_radar import extract_external_urls
 from connectors.text import clean_html
 from database.db import get_db
 from net.fetcher import SafeFetcher
+from core import errorlog
 
 UA = {"User-Agent": "AgencyBD-Enterprise/2.0 (social intel; read-only)"}
 LINKEDIN_RE = re.compile(r"https?://(?:www\.)?linkedin\.com/(?:in|company)/[A-Za-z0-9_.\-/]+", re.I)
@@ -120,7 +121,7 @@ def resolve_author_identity(
             elif "reddit" in plat:
                 profile_url = f"https://www.reddit.com/user/{clean_author}"
         except Exception:
-            pass
+            errorlog.ignored("intel.social_intel:resolve_author_identity")
 
     # Deduplicate external URLs
     dedup_urls: List[str] = []
@@ -183,7 +184,7 @@ def build_offer_queries(org_id: str) -> List[Dict[str, str]]:
                     "boolean_query": f'({core_expr}) AND ("agency" OR "freelancer" OR "developer" OR "help" OR "looking for")',
                 })
     except Exception:
-        pass
+        errorlog.ignored("intel.social_intel:build_offer_queries")
 
     if not queries:
         queries = [

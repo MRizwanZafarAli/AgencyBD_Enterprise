@@ -1155,6 +1155,16 @@ def init_db():
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS app_errors (
+        source TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        message TEXT NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 1,
+        first_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        last_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (source, kind)
+    )""")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         org_id TEXT NOT NULL,

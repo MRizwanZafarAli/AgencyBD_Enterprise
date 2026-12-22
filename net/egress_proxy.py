@@ -19,6 +19,7 @@ from typing import List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from net.fetcher import SSRFSecurityError, _check_ip
+from core import errorlog
 
 ALLOWED_PORTS = (80, 443)
 MAX_HEADER_BYTES = 16 * 1024
@@ -152,7 +153,7 @@ class EgressProxy:
             self.allowed += 1
             _relay(client, upstream, deadline)
         except Exception:
-            pass
+            errorlog.ignored("net.egress_proxy:_handle")
         finally:
             for s in (upstream, client):
                 try:

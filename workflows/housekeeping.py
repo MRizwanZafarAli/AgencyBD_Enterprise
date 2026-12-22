@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from config.settings import DATA_DIR, DB_PATH
+from core import errorlog
 from scripts.backup_db import backup
 
 logger = logging.getLogger("AgencyBD.housekeeping")
@@ -64,6 +65,10 @@ class Housekeeper(threading.Thread):
                 replywatch.poll_all()
             except Exception:
                 logger.exception("reply check failed")
+            try:
+                errorlog.flush()
+            except Exception:
+                logger.warning("could not save the error log", exc_info=True)
 
 
 def start() -> Optional[Housekeeper]:

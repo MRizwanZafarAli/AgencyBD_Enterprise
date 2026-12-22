@@ -11,6 +11,7 @@ from typing import List, Dict, Any, Optional
 from config.honesty import NotConfiguredError
 from agents.site_crawler_agent import SiteCrawlerAgent
 from engines.native_waterfall_orchestrator import NativeWaterfallOrchestrator
+from core import errorlog
 
 
 class LinkedInAgent:
@@ -122,7 +123,7 @@ class LinkedInAgent:
                     "discovery_source": "website_dom_crawler"
                 })
         except Exception:
-            pass
+            errorlog.ignored("agents.linkedin_agent:discover_xray_people")
 
         # 2. If fewer than desired candidates found from site DOM, generate target role specs with 1-click X-Ray
         if len(discovered_people) < limit:

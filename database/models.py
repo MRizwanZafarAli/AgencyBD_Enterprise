@@ -8,6 +8,7 @@ import json
 from typing import List, Optional, Dict, Any
 from database.db import get_db, log_audit_trail, is_entity_suppressed, add_entity_to_suppression
 from database.security_vault import SecurityVault
+from core import errorlog
 
 PIPELINE_MAX_PER_STAGE = 300        # a board column shows the newest 300; QA measured a 20 MB answer at 50,000 clients without this
 
@@ -75,7 +76,7 @@ class LeadRepository:
                     sync=False,
                 )
             except Exception:
-                pass
+                errorlog.ignored("database.models:create_or_get_lead")
 
             cursor.execute("SELECT * FROM leads WHERE id = ?", (lead_id,))
             return dict(cursor.fetchone())
@@ -171,7 +172,7 @@ class LeadRepository:
                 try:
                     deal_val = float(val_match.group(1).replace(",", ""))
                 except Exception:
-                    pass
+                    errorlog.ignored("database.models:get_pipeline")
 
             pitch_angle = None
             angle_match = re.search(r"PITCH ANGLE:\s*([^|]+)", notes)
@@ -372,7 +373,7 @@ class AuditRepository:
                     sync=False,
                 )
             except Exception:
-                pass
+                errorlog.ignored("database.models:save_audit")
 
             cursor.execute("SELECT * FROM tech_audits WHERE id = ?", (audit_id,))
             return dict(cursor.fetchone())
@@ -456,7 +457,7 @@ class ContactRepository:
                     sync=False,
                 )
             except Exception:
-                pass
+                errorlog.ignored("database.models:add_decision_maker")
 
             cursor.execute("SELECT * FROM decision_makers WHERE id = ?", (dm_id,))
             return dict(cursor.fetchone())
@@ -513,7 +514,7 @@ class OutreachRepository:
                     sync=False,
                 )
             except Exception:
-                pass
+                errorlog.ignored("database.models:save_sequence_steps")
 
             cursor.execute("SELECT * FROM outreach_sequences WHERE lead_id = ? ORDER BY step_number ASC", (lead_id,))
             return [dict(r) for r in cursor.fetchall()]
@@ -594,7 +595,7 @@ class ReplyRepository:
                     sync=False,
                 )
             except Exception:
-                pass
+                errorlog.ignored("database.models:log_reply")
 
             cursor.execute("SELECT * FROM inbound_replies WHERE id = ?", (reply_id,))
             return dict(cursor.fetchone())

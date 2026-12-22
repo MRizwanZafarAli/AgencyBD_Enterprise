@@ -13,6 +13,7 @@ from config.honesty import NotConfiguredError
 from intel import places
 from intel.presence import _is_social
 from net.validate import clean_domain
+from core import errorlog
 
 
 def provider_status() -> Dict[str, Any]:
@@ -323,7 +324,7 @@ def probe_presence_live(name: str, city: str, website: Optional[str] = None, org
             if r.status_code == 404:
                 return "available"
         except Exception:
-            pass
+            errorlog.ignored("intel.local_hunt:_rdap_or_whois")
         if cand.endswith(".io"):
             try:
                 from net.fetcher import SafeFetcher as _SF
@@ -333,7 +334,7 @@ def probe_presence_live(name: str, city: str, website: Optional[str] = None, org
                 if "domain name:" in txt or "registrar:" in txt:
                     return "taken"
             except Exception:
-                pass
+                errorlog.ignored("intel.local_hunt:_rdap_or_whois")
         return "unknown"
 
     slug = re.sub(r"[^a-z0-9]", "", name.lower())[:28] or "business"

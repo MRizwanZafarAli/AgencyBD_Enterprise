@@ -16,6 +16,7 @@ from typing import Dict, List, Any, Optional
 from net.fetcher import SafeFetcher
 from engines.native_smtp_verifier import NativeSMTPVerifier
 from engines.native_tech_stack_fingerprinter import NativeTechStackFingerprinter
+from core import errorlog
 
 class NativeWaterfallOrchestrator:
     """
@@ -121,7 +122,7 @@ class NativeWaterfallOrchestrator:
                         if fn_lower in author_email or ln_lower in author_email:
                             return author_email
         except Exception:
-            pass
+            errorlog.ignored("engines.native_waterfall_orchestrator:resolve_github_commit_author")
         return None
 
     def run_waterfall_enrichment(

@@ -12,6 +12,7 @@ import subprocess
 from net.fetcher import SafeFetcher, SSRFSecurityError
 from net.validate import is_valid_hostname
 from typing import Dict, Any, List, Optional
+from core import errorlog
 
 DISPOSABLE_DOMAINS = {
     "mailinator.com", "guerrillamail.com", "tempmail.com", "10minutemail.com",
@@ -61,7 +62,7 @@ class NativeSMTPVerifier:
                         if is_valid_hostname(host) and host not in mx_hosts:
                             mx_hosts.append(host)
         except Exception:
-            pass
+            errorlog.ignored("engines.native_smtp_verifier:resolve_mx_records")
 
         # Socket fallback if nslookup fails
         if not mx_hosts:
@@ -69,7 +70,7 @@ class NativeSMTPVerifier:
                 socket.getaddrinfo(domain, 25)
                 mx_hosts.append(domain)
             except Exception:
-                pass
+                errorlog.ignored("engines.native_smtp_verifier:resolve_mx_records")
 
         return mx_hosts
 
@@ -136,7 +137,7 @@ class NativeSMTPVerifier:
                 try:
                     s.close()
                 except Exception:
-                    pass
+                    errorlog.ignored("engines.native_smtp_verifier:probe_smtp_handshake")
 
         return result
 

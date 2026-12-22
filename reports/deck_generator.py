@@ -17,6 +17,7 @@ from intel.comparison import compare_domains
 from intel.services import ServiceCatalog
 from net.process_supervisor import ProcessSupervisor
 from net.validate import clean_domain
+from core import errorlog
 
 e = html.escape
 SEV_COLOR = {"critical": "#ef4444", "high": "#f97316", "medium": "#eab308", "low": "#64748b", "info": "#94a3b8"}
@@ -59,7 +60,7 @@ class ExecutiveDeckGenerator:
                     if m:
                         lcp_val = float(m.group(1))
                 except Exception:
-                    pass
+                    errorlog.ignored("reports.deck_generator:render_deck_html")
 
         if lcp_val is None:
             speed_html = '<p style="font-size:13px; color:#cbd5e1; line-height:1.5;">Loading time was not measured in this check, so no speed claim is made.</p>'

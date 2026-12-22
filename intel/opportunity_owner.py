@@ -14,6 +14,7 @@ from database.db import get_db
 from database.models import OpportunityRepository, LeadRepository, ContactRepository
 from intel import contacts as contact_finder
 from intel import resolver
+from core import errorlog
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 PHONE_RE = re.compile(r"(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}")
@@ -70,7 +71,7 @@ def extract_domain_from_url(url: Optional[str]) -> Optional[str]:
         if host and not any(host.endswith(agg) for agg in aggregators):
             return host
     except Exception:
-        pass
+        errorlog.ignored("intel.opportunity_owner:extract_domain_from_url")
     return None
 
 
@@ -154,7 +155,7 @@ def resolve_opportunity_owner(opportunity_id: int, org_id: str = "org_default") 
                         "source": "company_website"
                     })
         except Exception:
-            pass
+            errorlog.ignored("intel.opportunity_owner:resolve_opportunity_owner")
 
     # Sort site contacts by executive rank
     HM_RE = re.compile(r"\b(cto|ceo|coo|cfo|vp|vice president|head of|director|founder|co-founder|owner|engineering manager|qa manager|tech lead|principal|architect|chief)\b", re.I)
@@ -254,7 +255,7 @@ def convert_opportunity_to_lead(opportunity_id: int, org_id: str = "org_default"
                 org_id=org_id
             )
         except Exception:
-            pass  # Unique constraint or already added
+            errorlog.ignored("intel.opportunity_owner:convert_opportunity_to_lead")  # Unique constraint or already added
 
     # Update opportunity with company_name if it was null
     if opp and not opp.get("company_name") and company_name != "Client Organization":

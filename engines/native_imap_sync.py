@@ -15,6 +15,7 @@ from agents.reply_agent import ReplyAgent
 from core.hooks import event_bus
 from database.db import get_db
 from net.validate import is_valid_hostname
+from core import errorlog
 
 logger = logging.getLogger("AgencyBD.imap_sync")
 
@@ -85,7 +86,7 @@ class NativeImapSyncEngine:
                         if ev:
                             lead_id = ev["lead_id"]
                     except Exception:
-                        pass
+                        errorlog.ignored("engines.native_imap_sync:ingest_inbound_message")
 
             # Auto-pause any active sequence enrollments for this recipient
             conn.execute(
@@ -165,7 +166,7 @@ class NativeImapSyncEngine:
                 },
             )
         except Exception:
-            pass
+            errorlog.ignored("engines.native_imap_sync:ingest_inbound_message")
 
         return {
             "status": "ingested",
@@ -199,7 +200,7 @@ class NativeImapSyncEngine:
             try:
                 client.logout()
             except Exception:
-                pass
+                errorlog.ignored("engines.native_imap_sync:sync_imap_mailbox")
         return {"ok": True, "synced_count": counts["reply"] + counts["auto_reply"] + counts["bounce"], "counts": counts}
 
 

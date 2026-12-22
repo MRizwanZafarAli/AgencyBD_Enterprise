@@ -24,6 +24,7 @@ from outbound.providers.smtp import SmtpProvider
 from outbound.verify import DISPOSABLE_DOMAINS, SPAM_TRAP_PREFIXES
 from outbound import gateway
 from workflows import controls
+from core import errorlog
 
 router = APIRouter(prefix="/api/email", tags=["Email Sending Hub"])
 
@@ -264,7 +265,7 @@ def evaluate_email_correctness(email: str, org_id: str) -> Dict[str, Any]:
             )
             db.commit()
     except Exception:
-        pass
+        errorlog.ignored("routers.email_hub:evaluate_email_correctness")
 
     return {
         "email": clean,

@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from alertdesk import engine
 from alertdesk.parsers import PLATFORM_DOMAINS, Parsed, parse_email
 from net.fetcher import SafeFetcher
+from core import errorlog
 
 MAX_PER_POLL = 40
 FETCH_BYTES = 80_000
@@ -113,7 +114,7 @@ def poll(org_id: str, cfg: Dict[str, Any], now: datetime, connect: Callable[[], 
         try:
             box.logout()
         except Exception:
-            pass
+            errorlog.ignored("alertdesk.mailwatch:poll")
 
 
 def preview(connect: Callable[[], Any] = default_connect, extra_senders: Optional[List[str]] = None, limit: int = 15) -> Dict[str, Any]:
@@ -145,7 +146,7 @@ def preview(connect: Callable[[], Any] = default_connect, extra_senders: Optiona
         try:
             box.logout()
         except Exception:
-            pass
+            errorlog.ignored("alertdesk.mailwatch:preview")
 
 
 def _explain(exc: Exception) -> str:
