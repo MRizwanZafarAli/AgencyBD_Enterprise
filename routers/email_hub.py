@@ -336,7 +336,7 @@ def email_hub_overview(
         """, (org_id,)).fetchall()
         event_map = {row["event_type"]: row["cnt"] for row in events_7d}
         sent_7d = max(event_map.get("sent", 0), sent_today_total)
-        delivered_7d = max(event_map.get("delivered", sent_7d), sent_today_total)
+        delivered_7d = event_map.get("delivered", 0)
         replied_7d = event_map.get("replied", 0)
         bounced_7d = event_map.get("bounced", 0)
         
@@ -352,7 +352,7 @@ def email_hub_overview(
             (org_id,)
         ).fetchone()[0]
 
-    delivery_rate = 100.0 if sent_7d == 0 else max(0.0, round(((sent_7d - bounced_7d) / max(1, sent_7d)) * 100, 1))
+    delivery_rate = None if sent_7d == 0 else max(0.0, round((sent_7d - bounced_7d) / sent_7d * 100, 1))
 
     return {
         "halted": halted,
@@ -415,7 +415,6 @@ def list_email_mailboxes(
                 b["is_active"] = 0
                 b["reputation_status"] = "paused"
                 b["auto_paused_reason"] = f"Auto-paused: 7d bounce rate {bounce_rate}% > 3%"
-            b["warmup_score"] = max(40, min(100, int(100 - bounce_rate * 8)))
             b["spf_ok"] = bool(b.get("has_credentials") or b.get("provider_type") in ("google", "ms365"))
             b["dkim_ok"] = bool(b.get("has_credentials") or b.get("provider_type") in ("google", "ms365"))
             b["dmarc_ok"] = bool(b.get("has_credentials"))

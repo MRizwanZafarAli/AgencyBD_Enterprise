@@ -124,11 +124,11 @@ export const WakeUpEnginePanel: FC = () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from_email: 'noreply@e.fiverr.com',
-        subject: 'New message from Alex Chen about Next.js SaaS Audit',
-        body: 'Hi! Looking to hire an agency this week for our SaaS landing page and speed audit. https://www.fiverr.com/inbox',
+        subject: 'New message from TEST (not a real client)',
+        body: 'TEST message to check your alerts. Nobody is waiting for a reply.',
       }),
     });
-    if (res.ok) setStatusMsg('Simulated Fiverr buyer inquiry ingested into Channels + Escalation Ladder.');
+    if (res.ok) setStatusMsg('Test message added. It is marked TEST in Channels and will ring your alerts.');
     else setError('Could not simulate inquiry.');
   };
 

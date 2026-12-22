@@ -208,7 +208,8 @@ def today_command_center(days: int = 14, principal: Principal = Depends(require_
         sent_total = _count(db, "SELECT COUNT(*) FROM outbound_drafts WHERE org_id = ? AND status = 'sent'", (org,))
         replies_7d = _count(db, "SELECT COUNT(*) FROM outreach_events WHERE org_id = ? AND event_type = 'replied' AND created_at >= datetime('now', '-7 days')", (org,))
         bounces_total = _count(db, "SELECT COUNT(*) FROM outreach_events WHERE org_id = ? AND event_type = 'bounced'", (org,))
-        delivered_pct = round(max(0.0, 100.0 - ((bounces_total / sent_total) * 100.0 if sent_total else 0.0)), 1)
+        # Nothing sent means nothing is known: no percentage rather than a perfect one.
+        delivered_pct = round(max(0.0, 100.0 - (bounces_total / sent_total) * 100.0), 1) if sent_total else None
         bounce_pct = round((bounces_total / sent_total) * 100.0, 1) if sent_total else 0.0
         reply_rate_pct = round((replies_7d / sent_7d) * 100.0, 1) if sent_7d else 0.0
 
@@ -349,7 +350,7 @@ def today_command_center(days: int = 14, principal: Principal = Depends(require_
         (
             f"{len(bottlenecks)} idle deal(s) (${int(sum(b['deal_value'] for b in bottlenecks)):,}) untouched for 7+ days — queue bump follow-ups."
             if bottlenecks
-            else f"Pipeline stands at ${int(pipe['total_pipeline_value'] or 0):,} (${int(weighted_forecast):,} weighted) · {delivered_pct}% delivered."
+            else f"Pipeline stands at ${int(pipe['total_pipeline_value'] or 0):,} (${int(weighted_forecast):,} weighted) · {'no email sent yet' if delivered_pct is None else f'{delivered_pct}% not bounced'}."
         ),
     ]
 

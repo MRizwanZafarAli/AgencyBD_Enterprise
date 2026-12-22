@@ -27,8 +27,8 @@ export const GongDialChart: FC<GongDialChartProps> = ({
     <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold text-white">Gong Golden Talk-to-Listen Ratio</span>
-          <p className="text-[11px] text-slate-400">Industry benchmark: 43% Rep / 57% Prospect</p>
+          <span className="text-xs font-semibold text-white">Talk-to-listen ratio</span>
+          <p className="text-[11px] text-slate-400">Rule of thumb: let the prospect talk more than you</p>
         </div>
         <span
           className={`px-2 py-0.5 rounded-full text-[10px] font-mono border flex items-center space-x-1 ${

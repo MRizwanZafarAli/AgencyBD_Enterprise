@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { Send, Shuffle, Play, CheckCircle2 } from 'lucide-react';
-import { EspRoutingGraph } from '../charts/EspRoutingGraph';
 import { apiFetch, apiErrorMessage } from '../../lib/api';
 import { ErrorBanner } from '../shared/ErrorBanner';
 
@@ -65,14 +64,6 @@ export const FleetRouter: FC = () => {
           Eliminates domain clustering bans through recursive spintax permutations and provider-matched ESP inbox rotation.
         </p>
       </div>
-
-      {/* Dynamic ESP Routing Diagram */}
-      <EspRoutingGraph
-        targetMx={targetMx}
-        selectedSender={routeResult?.selected_sender_email || ''}
-        selectedEsp={routeResult?.selected_esp || 'Google Workspace'}
-        deliverabilityBoost={routeResult?.deliverability_boost_pct || '+18% Primary Tab Placement'}
-      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Panel 1: Recursive Spintax Synthesizer */}
@@ -142,10 +133,6 @@ export const FleetRouter: FC = () => {
               <div className="flex justify-between text-slate-400">
                 <span>Selected Sender Inbox:</span>
                 <span className="font-mono text-white font-bold">{routeResult.selected_sender_email}</span>
-              </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Primary Tab Benefit:</span>
-                <span className="font-mono text-cyan-400 font-bold">{routeResult.deliverability_boost_pct}</span>
               </div>
             </div>
           )}

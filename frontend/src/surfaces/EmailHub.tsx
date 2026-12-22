@@ -52,11 +52,11 @@ interface Mailbox {
   skip_warmup?: number;
   has_credentials?: boolean;
   bounce_rate_7d?: number;
+  sent_7d?: number;
   auto_paused_reason?: string | null;
   spf_ok?: boolean;
   dkim_ok?: boolean;
   dmarc_ok?: boolean;
-  warmup_score?: number;
   watch_marketplace_alerts?: number | boolean;
   watched_platforms?: string;
 }
@@ -110,7 +110,7 @@ interface EmailOverview {
     delivered: number;
     replied: number;
     bounced: number;
-    delivery_rate_pct: number;
+    delivery_rate_pct: number | null;
   };
   queue: {
     pending_drafts: number;
@@ -816,10 +816,10 @@ export const EmailHub: FC<{
             </div>
             <div className="text-2xl font-bold text-indigo-400 tabular mt-1">
               {overview?.fleet.sent_today ?? 0}
-              <span className="text-xs font-normal text-slate-400 ml-1">/ {overview?.fleet.daily_cap_total ?? 100} quota</span>
+              <span className="text-xs font-normal text-slate-400 ml-1">/ {overview?.fleet.daily_cap_total ?? '—'} quota</span>
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {overview?.fleet.remaining_capacity_today ?? 100} sends remaining today
+              {overview?.fleet.remaining_capacity_today ?? '—'} sends remaining today
             </div>
           </div>
 
@@ -829,7 +829,7 @@ export const EmailHub: FC<{
               <Shield className="h-3.5 w-3.5 text-emerald-400" />
             </div>
             <div className="text-2xl font-bold text-emerald-400 tabular mt-1">
-              {overview?.metrics_7d.delivery_rate_pct ?? 100}%
+              {overview?.metrics_7d.delivery_rate_pct == null ? '—' : `${overview.metrics_7d.delivery_rate_pct}%`}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               {overview?.metrics_7d.sent ?? 0} dispatched (7d window)
@@ -1592,7 +1592,7 @@ export const EmailHub: FC<{
                           <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${mb.dmarc_ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}`}>DMARC</span>
                         </div>
                         <span>
-                          Warmup: <strong className="text-emerald-400">{mb.warmup_score ?? 98}/100</strong>
+                          Bounces (7d): <strong className="text-slate-200">{mb.sent_7d ? `${mb.bounce_rate_7d ?? 0}%` : '—'}</strong>
                         </span>
                       </div>
                       <div className="flex items-center justify-between">

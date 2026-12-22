@@ -510,7 +510,7 @@ export const SocialIntentRadar: FC<{
                   {sig.is_comment && <Badge tone="neutral">Comment Mine</Badge>}
                 </div>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  {sig.intent_score ?? 65}/100
+                  {sig.intent_score ?? '—'}/100
                 </span>
               </div>
               <div className="text-xs font-semibold line-clamp-2 text-white">{sig.title}</div>
@@ -902,7 +902,7 @@ export const SocialIntentRadar: FC<{
                     <Badge tone={INTENT_META[selected.intent_type || 'buying_request'].tone}>
                       {INTENT_META[selected.intent_type || 'buying_request'].label}
                     </Badge>
-                    <Badge tone="good">Score: {selected.intent_score ?? 65}/100</Badge>
+                    <Badge tone="good">Score: {selected.intent_score ?? '—'}/100</Badge>
                   </div>
                   <button
                     type="button"

@@ -687,7 +687,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
                     />
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={(h.score ?? 0) >= 80 ? 'good' : 'accent'}>{h.score ?? 72}/100</Badge>
+                        <Badge tone={(h.score ?? 0) >= 80 ? 'good' : 'accent'}>{h.score ?? '—'}/100</Badge>
                         <Badge tone={sm.tone}>{sm.label}</Badge>
                         {h.action_window && <Badge tone="neutral">{h.action_window}</Badge>}
                         {(h.multi_signal_count ?? 1) > 1 && (
@@ -755,7 +755,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone="good">{inspectHit.score ?? 72}/100</Badge>
+                  <Badge tone="good">{inspectHit.score ?? '—'}/100</Badge>
                   <Badge>{inspectHit.search_name}</Badge>
                   {inspectHit.action_window && <Badge tone="warn">{inspectHit.action_window}</Badge>}
                 </div>

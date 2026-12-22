@@ -41,7 +41,7 @@ interface CommandCenterData {
     open_tasks: number;
     sent_7d: number;
     sent_total: number;
-    delivered_pct: number;
+    delivered_pct: number | null;
     bounce_pct: number;
   };
   action_queue: {
@@ -242,8 +242,7 @@ export const TodayCommandCenter: FC<{
         <button type="button" onClick={() => onGo('clients')} className="text-left bento-tile rounded-2xl p-4 border border-slate-800 hover:border-indigo-500/40 transition">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-slate-400">Pipeline &amp; Weighted</span>
-            <Sparkline values={[20, 28, 25, 34, 38, 40, Math.max(1, d?.kpis.pipeline_value ?? 40)]} stroke="#10b981" />
-          </div>
+                      </div>
           <div className="text-2xl font-semibold text-emerald-400 tabular mt-1">
             ${Math.round(d?.kpis.pipeline_value ?? 0).toLocaleString()}
           </div>
@@ -264,8 +263,7 @@ export const TodayCommandCenter: FC<{
         <button type="button" onClick={() => scrollToQueue('approvals')} className="text-left bento-tile rounded-2xl p-4 border border-slate-800 hover:border-indigo-500/40 transition">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-slate-400">Approvals &amp; Tasks</span>
-            <Sparkline values={[4, 6, 5, 8, 7, 6, Math.max(1, d?.kpis.open_tasks ?? 1)]} stroke="#f59e0b" />
-          </div>
+                      </div>
           <div className="text-2xl font-semibold text-amber-400 tabular mt-1">
             {(d?.kpis.pending_approvals ?? 0) + (d?.kpis.open_tasks ?? 0)}
           </div>
@@ -276,10 +274,10 @@ export const TodayCommandCenter: FC<{
 
         <button type="button" onClick={() => onGo('email')} className="text-left bento-tile rounded-2xl p-4 border border-slate-800 hover:border-indigo-500/40 transition">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-400">Deliverability Health</span>
+            <span className="text-xs text-slate-400">Not bounced</span>
             <Sparkline values={sentSeries} stroke="#14b8a6" />
           </div>
-          <div className="text-2xl font-semibold text-white tabular mt-1">{d?.kpis.delivered_pct ?? 100}%</div>
+          <div className="text-2xl font-semibold text-white tabular mt-1">{d?.kpis.delivered_pct == null ? '—' : `${d.kpis.delivered_pct}%`}</div>
           <div className="text-[11px] text-slate-400 mt-1">
             {d?.kpis.sent_7d ?? 0} sent (7d) · {d?.kpis.bounce_pct ?? 0}% bounce
           </div>

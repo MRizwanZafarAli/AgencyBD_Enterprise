@@ -15,7 +15,6 @@ import {
   ListOrdered,
   Mail,
   Phone,
-  Radar,
   Shield,
   Sparkles,
   Stethoscope,
@@ -33,7 +32,6 @@ import { SequencesManager } from '../components/modules/SequencesManager';
 import { CompareSites, ClientReportTool } from '../components/tools/QuickTools';
 import { AgencyRoiCalculator, DomainDnsStudio } from '../components/tools/EnterpriseUtilities';
 import { AgentSwarmMissionControl } from '../components/modules/AgentSwarmMissionControl';
-import { VisitorRadar } from '../components/today/VisitorRadar';
 import { DiscoveryPanel } from '../components/today/DiscoveryPanel';
 import { useApi } from '../lib/hooks';
 
@@ -78,7 +76,6 @@ const TOOLS: Tool[] = [
   { id: 'roi', label: 'Agency Pricing & ROI Calculator', desc: 'Turn a prospect’s traffic and conversion gap into a 1-click monthly revenue projection.', idea: 'Include the recovered revenue hook in your first email.', keywords: 'roi pricing calculator revenue conversion', group: 'Research a prospect', icon: Calculator },
   { id: 'dns', label: 'Domain & Deliverability DNS Studio', desc: '1-click SPF, DKIM, DMARC, and MX audit for sending or prospect domains.', idea: 'Verify DNS health before launching outbound.', keywords: 'dns spf dkim dmarc mx deliverability', group: 'Research a prospect', icon: Shield },
   { id: 'email', label: 'Find an email address', desc: 'Likely addresses for a person, with the evidence they exist. Not a verification.', idea: 'Run it on the person you found on LinkedIn.', keywords: 'contact lead enrich waterfall', group: 'Research a prospect', icon: Mail },
-  { id: 'intent', label: 'Visitor Intent Radar', desc: 'Deanonymize visiting companies and convert high-intent traffic into qualified leads.', idea: 'Convert inbound accounts before they bounce.', keywords: 'visitor intent deanonymize radar tracking ip analytics', group: 'Research a prospect', icon: Radar },
   { id: 'copy', label: 'Email draft checker', desc: 'Readability, spam words and tone for a draft before you send it.', idea: 'Check every first touch before approving.', keywords: 'copy coach spam writing', group: 'Write and follow up', icon: Sparkles },
   { id: 'sequences', label: 'Email sequences', desc: 'Multi-step follow-ups with delays; every first touch waits for your approval.', idea: 'Manage sequences here or in Clients → Email sequences.', keywords: 'follow up drip cadence', group: 'Write and follow up', badge: 'Also in Clients', icon: ListOrdered },
   { id: 'call', label: 'Call notes to scope of work', desc: 'Paste a call transcript; get objections, needs and a draft scope.', idea: 'Paste it straight after the call.', keywords: 'transcript scope intel objections', group: 'Write and follow up', icon: Phone },
@@ -163,7 +160,6 @@ export const Tools: FC<{
       sequences: <SequencesManager />,
       call: <CallIntel />,
       video: <MultimodalStudio />,
-      intent: <VisitorRadar onOpenClient={onOpenClient} />,
       autopilot: <DiscoveryPanel onDone={overview.reload} onOpenClient={onOpenClient} />,
     };
     return (
