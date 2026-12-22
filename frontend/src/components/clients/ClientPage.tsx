@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Invoices } from './Invoices';
 import type { FC, FormEvent } from 'react';
 import { ExternalLink, FileText, Presentation, Search, ShieldCheck, Sparkles, UserPlus, Video, Cpu } from 'lucide-react';
 import { Badge, Button, Card, Drawer, EmptyState, ScoreBar, Skeletons, field } from '../ui';
@@ -292,6 +293,7 @@ export const ClientPage: FC<{
           </Card>
 
           <AccountIqAndProposals leadId={d.lead.id} companyName={d.lead.company_name} />
+          <Invoices leadId={d.lead.id} />
           <ClientNotes leadId={d.lead.id} />
         </div>
       )}

@@ -487,7 +487,7 @@ test('clients: notes and a due follow-up task show on Today, can be ticked off; 
   await expect(drawer.getByText('Owner wants a quote by Friday.')).toBeVisible();
   await drawer.getByRole('button', { name: 'Follow-up task' }).click();
   await drawer.getByLabel('Task', { exact: true }).fill('Send the quote');
-  await drawer.locator('input[type=date]').fill('2020-01-01');
+  await drawer.getByLabel('Due', { exact: true }).fill('2020-01-01');
   await drawer.getByRole('button', { name: 'Add task' }).click();
   await expect(drawer.getByText('Send the quote')).toBeVisible();
   await page.keyboard.press('Escape');

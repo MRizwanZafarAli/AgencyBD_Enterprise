@@ -1648,9 +1648,11 @@ app.include_router(browser_sidepanel_router)
 from routers.proposals_smartlinks import router as proposals_smartlinks_router
 from routers.report_shares import router as report_shares_router
 from routers.lead_import import router as lead_import_router
+from routers.invoices import router as invoices_router
 app.include_router(proposals_smartlinks_router)
 app.include_router(report_shares_router)
 app.include_router(lead_import_router)
+app.include_router(invoices_router)
 from routers.tenders import router as tenders_router
 app.include_router(tenders_router)
 

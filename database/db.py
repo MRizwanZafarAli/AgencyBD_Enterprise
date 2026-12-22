@@ -1155,6 +1155,22 @@ def init_db():
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        org_id TEXT NOT NULL,
+        lead_id INTEGER NOT NULL,
+        number TEXT NOT NULL,
+        description TEXT NOT NULL,
+        amount REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'USD',
+        status TEXT NOT NULL DEFAULT 'draft',    -- draft | sent | paid | void
+        due_date TEXT NOT NULL,
+        paid_at TIMESTAMP,
+        created_by TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (org_id, number)
+    )""")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS report_shares (
         token TEXT PRIMARY KEY,
         org_id TEXT NOT NULL,
