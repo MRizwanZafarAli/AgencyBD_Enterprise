@@ -60,6 +60,7 @@ interface Hit {
   auto_domain?: string;
   company_name?: string;
   action_window?: string;
+  fresh?: boolean;
   multi_signal_count?: number;
 }
 
@@ -688,9 +689,9 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
                     />
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone={(h.score ?? 0) >= 80 ? 'good' : 'accent'}>{h.score ?? '—'}/100</Badge>
+                        {h.score != null && <Badge tone={h.score >= 80 ? 'good' : 'accent'}>{h.score}/100</Badge>}
                         <Badge tone={sm.tone}>{sm.label}</Badge>
-                        {h.action_window && <Badge tone="neutral">{h.action_window}</Badge>}
+                        {h.action_window && <Badge tone={h.fresh ? 'warn' : 'neutral'}>{h.action_window}</Badge>}
                         {(h.multi_signal_count ?? 1) > 1 && (
                           <Badge tone="warn">
                             <Flame className="h-3 w-3 mr-0.5 inline" />
@@ -756,7 +757,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone="good">{inspectHit.score ?? '—'}/100</Badge>
+                  {inspectHit.score != null && <Badge tone="good">{inspectHit.score}/100</Badge>}
                   <Badge>{inspectHit.search_name}</Badge>
                   {inspectHit.action_window && <Badge tone="warn">{inspectHit.action_window}</Badge>}
                 </div>

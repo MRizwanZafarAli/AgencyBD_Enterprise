@@ -189,13 +189,33 @@ def _normalize_company_name(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", cleaned)
 
 
-def _infer_score(source: str, data: Dict[str, Any]) -> int:
+def _infer_score(source: str, data: Dict[str, Any]) -> Optional[int]:
+    """Only a score that was actually computed. None means nothing was measured, and is shown as a dash."""
     if data.get("intent_score") is not None:
         return int(data["intent_score"])
     if data.get("fit_score") is not None:
         val = float(data["fit_score"])
         return round(val * 100) if val <= 1.0 else int(val)
-    return 78 if source in ("social_intent", "tender_cpv") else 72
+    return None
+
+
+FRESH_HOURS = 48
+
+
+def _when(value: Any) -> Optional[datetime]:
+    """A time written by a source or by us. Unreadable or future values are ignored rather than guessed."""
+    try:
+        at = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00").replace(" ", "T", 1))
+    except ValueError:
+        return None
+    at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    return at if at <= datetime.now(timezone.utc) + timedelta(hours=1) else None
+
+
+def _age_hours(data: Dict[str, Any], first_seen_at: str) -> Optional[int]:
+    """Age of the signal itself when the source dates it (posted or registered), otherwise of our first sight of it."""
+    at = _when(data.get("posted_at")) or _when(data.get("created")) or _when(first_seen_at)
+    return None if at is None else max(0, int((datetime.now(timezone.utc) - at).total_seconds() // 3600))
 
 
 def _infer_domain(url: Optional[str], data: Dict[str, Any]) -> str:
@@ -213,15 +233,14 @@ def _infer_domain(url: Optional[str], data: Dict[str, Any]) -> str:
     return ""
 
 
-def _action_window(source: str, data: Dict[str, Any]) -> str:
-    if source == "social_intent":
-        return "Act within 24h"
+def _action_window(source: str, data: Dict[str, Any], age_hours: Optional[int] = None) -> str:
     if source == "tender_cpv":
         dl = data.get("deadline")
         return f"Deadline {str(dl)[:10]}" if dl else "Portal deadline"
-    if source == "site_signals":
-        return "Technical pain active"
-    return "7d hiring window"
+    if age_hours is None:
+        return "Age unknown"
+    age = "under 1 h old" if age_hours < 1 else f"{age_hours} h old" if age_hours < 48 else f"{age_hours // 24} days old"
+    return f"Contact now: {age}" if age_hours < FRESH_HOURS else age[0].upper() + age[1:]
 
 
 def list_hits(org_id: str, status: Optional[str] = None, search_id: Optional[int] = None, limit: int = 100) -> List[Dict[str, Any]]:
@@ -246,7 +265,9 @@ def list_hits(org_id: str, status: Optional[str] = None, search_id: Optional[int
         d["score"] = _infer_score(src, data)
         d["auto_domain"] = _infer_domain(d.get("url"), data)
         d["company_name"] = (data.get("company_name") or d.get("title") or "").strip()[:80]
-        d["action_window"] = _action_window(src, data)
+        d["age_hours"] = _age_hours(data, d.get("first_seen_at") or "")
+        d["fresh"] = d["age_hours"] is not None and d["age_hours"] < FRESH_HOURS
+        d["action_window"] = _action_window(src, data, d["age_hours"])
         stack_key = d["auto_domain"] or _normalize_company_name(d["company_name"])
         if stack_key:
             company_counts[stack_key] = company_counts.get(stack_key, 0) + 1
@@ -255,6 +276,8 @@ def list_hits(org_id: str, status: Optional[str] = None, search_id: Optional[int
     for d in out:
         sk = d.pop("_stack_key", "")
         d["multi_signal_count"] = company_counts.get(sk, 1) if sk else 1
+    # newest real signals first; one with no readable date goes last
+    out.sort(key=lambda h: (h["age_hours"] is None, h["age_hours"] or 0, -h["id"]))
     return out
 
 

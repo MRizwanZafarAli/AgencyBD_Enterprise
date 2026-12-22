@@ -90,7 +90,7 @@ def hiring(org_id: str, params: Dict[str, Any]) -> List[Hit]:
             continue
         out.append({"key": f"{o['source']}:{o.get('external_id') or o['id']}", "title": o["title"],
                     "detail": o["source"] + (f" · {o['company_name']}" if o.get("company_name") else ""),
-                    "url": o.get("url"), "data": {"opportunity_id": o["id"], "source": o["source"], "company": o.get("company_name")}})
+                    "url": o.get("url"), "data": {"opportunity_id": o["id"], "source": o["source"], "company": o.get("company_name"), "posted_at": o.get("posted_at")}})
     return out
 
 
@@ -205,7 +205,7 @@ def tender_cpv(org_id: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
     q = (params.get("q") or params.get("cpv") or "").strip().lower()
     with get_db() as db:
         rows = db.execute(
-            "SELECT id, source, title, company_name, url, deadline, budget_max, fit_score FROM opportunities WHERE org_id = ? AND type = 'tender' ORDER BY id DESC LIMIT 120",
+            "SELECT id, source, title, company_name, url, deadline, budget_max, fit_score, posted_at FROM opportunities WHERE org_id = ? AND type = 'tender' ORDER BY id DESC LIMIT 120",
             (org_id,),
         ).fetchall()
     out = []
@@ -218,7 +218,7 @@ def tender_cpv(org_id: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
             "title": r["title"],
             "detail": f"{r['company_name'] or 'Contracting Authority'} · Deadline {(r['deadline'] or 'Portal')[:10]}",
             "url": r["url"],
-            "data": {"opportunity_id": r["id"], "company_name": r["company_name"], "fit_score": r["fit_score"], "deadline": r["deadline"]},
+            "data": {"opportunity_id": r["id"], "company_name": r["company_name"], "fit_score": r["fit_score"], "deadline": r["deadline"], "posted_at": r["posted_at"]},
         })
     return out[:25]
 
