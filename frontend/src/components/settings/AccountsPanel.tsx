@@ -54,7 +54,7 @@ export const AccountsPanel: FC = () => {
             <input className={field} aria-label="New username" placeholder="Username" required autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
             <input className={field} aria-label="Person's name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <Select aria-label="Account tier" value={form.role} onChange={(role) => setForm({ ...form, role })} options={ROLES} />
-            <input className={field} aria-label="First password" type="password" autoComplete="new-password" placeholder="First password (12+)" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            <input className={field} aria-label="First password" type="password" autoComplete="new-password" placeholder="Password, 12+" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
             <Button small type="submit">Create</Button>
           </form>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">

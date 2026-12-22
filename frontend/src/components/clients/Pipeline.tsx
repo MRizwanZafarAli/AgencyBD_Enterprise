@@ -352,7 +352,7 @@ export const PipelineBoard: FC<{
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 flex-1 max-w-2xl">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[min(100%,30rem)] max-w-2xl">
           <div className="flex-1 min-w-44">
             <SuggestInput
               value={find}

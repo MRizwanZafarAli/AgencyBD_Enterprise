@@ -53,7 +53,7 @@ export const Settings: FC<{ me: Me; section: string; setSection: (s: string) => 
                 <div className="hidden lg:block px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g}</div>
                 {matches.filter((x) => x.group === g).map((x) => (
                   <button key={x.id} onClick={() => pick(x.id)} aria-current={section === x.id ? 'page' : undefined} title={x.hint}
-                    className={`text-left whitespace-nowrap flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ${section === x.id ? 'bg-indigo-500/10 text-white font-medium' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'}`}>
+                    className={`text-left !justify-start whitespace-nowrap flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-colors ${section === x.id ? 'bg-indigo-500/10 text-white font-medium' : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900/60'}`}>
                     <x.icon className={`h-4 w-4 shrink-0 ${section === x.id ? 'text-indigo-400' : 'text-slate-500'}`} aria-hidden="true" />{x.label}</button>))}
               </div>))}
           </nav>

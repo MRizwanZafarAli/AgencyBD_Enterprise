@@ -74,7 +74,7 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
           </div>
           <div>
             <h1 className="text-3xl font-semibold text-white tracking-tight">Welcome back</h1>
-            <p className="text-sm text-slate-400 mt-1.5">Choose your tier and type its password</p>
+            <p className="text-sm text-slate-400 mt-1.5">{own ? 'Sign in with your own account' : 'Choose your tier and type its password'}</p>
           </div>
           {notice && <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">{notice}</div>}
           {!anySet && <div role="alert" className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">No passwords are set yet. On the server, run <code className="font-mono">python scripts/set_passwords.py</code>, then reload this page.</div>}
