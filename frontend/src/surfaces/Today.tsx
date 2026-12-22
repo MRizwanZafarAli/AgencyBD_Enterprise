@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { Meetings } from '../components/clients/Meetings';
 import type { Surface } from '../types';
 import type { Me } from '../lib/api';
 import { AuditorDashboard } from '../components/dashboards/AuditorDashboard';
@@ -61,6 +62,7 @@ export const Today: FC<{
       </ErrorBoundary>
       {dashboard}
       <ErrorBoundary fallbackTitle="Scorecard error">
+        <Meetings onOpenClient={onOpenClient} />
         <Scorecard />
       </ErrorBoundary>
       {role !== 'sdr_rep' && <FollowupsPanel onOpenClient={onOpenClient} />}

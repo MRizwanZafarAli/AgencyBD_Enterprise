@@ -1649,10 +1649,14 @@ from routers.proposals_smartlinks import router as proposals_smartlinks_router
 from routers.report_shares import router as report_shares_router
 from routers.lead_import import router as lead_import_router
 from routers.invoices import router as invoices_router
+from routers.outcomes import router as outcomes_router
+from routers.meetings import router as meetings_router
 app.include_router(proposals_smartlinks_router)
 app.include_router(report_shares_router)
 app.include_router(lead_import_router)
 app.include_router(invoices_router)
+app.include_router(outcomes_router)
+app.include_router(meetings_router)
 from routers.tenders import router as tenders_router
 app.include_router(tenders_router)
 

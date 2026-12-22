@@ -39,7 +39,7 @@ def _week(db, org_id: str, start: date, end: date) -> Dict[str, int]:
                  + _count(db, "SELECT COUNT(*) FROM leads WHERE org_id = ? AND source_channel != 'lead_finder' AND created_at >= ? AND created_at < ?", w),   # a hit you kept is already counted as a hit
         "sent": _count(db, "SELECT COUNT(*) FROM outreach_events WHERE org_id = ? AND event_type = 'sent' AND created_at >= ? AND created_at < ?", w),
         "replies": _count(db, "SELECT COUNT(*) FROM outreach_events WHERE org_id = ? AND event_type = 'replied' AND created_at >= ? AND created_at < ?", w),
-        "meetings": _count(db, "SELECT COUNT(*) FROM meeting_bookings WHERE lead_id IN (SELECT id FROM leads WHERE org_id = ?) AND created_at >= ? AND created_at < ?", w),
+        "meetings": _count(db, "SELECT COUNT(*) FROM meeting_bookings WHERE COALESCE(status, 'booked') != 'cancelled' AND lead_id IN (SELECT id FROM leads WHERE org_id = ?) AND created_at >= ? AND created_at < ?", w),
         "proposals": stage("proposal_sent"),
         "wins": stage("won"),
         "messages": _count(db, "SELECT COUNT(*) FROM client_messages WHERE org_id = ? AND received_at >= ? AND received_at < ?", w),

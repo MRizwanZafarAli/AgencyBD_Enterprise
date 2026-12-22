@@ -94,6 +94,18 @@ def _bounce(org_id: str, msg: email.message.Message, raw: bytes, contacted: Set[
     return len(hits)
 
 
+def _invite(org_id: str, msg: email.message.Message, contacted: Set[str]) -> None:
+    """A calendar invitation (including one a booking service sends on a prospect's behalf) becomes a meeting."""
+    from workflows import meetings
+    for part in msg.walk():
+        if part.get_content_type() == "text/calendar":
+            try:
+                meetings.record_invite(org_id, part.get_content(), contacted)
+            except (LookupError, ValueError):
+                logger.warning("unreadable calendar invitation")
+            return
+
+
 def handle(org_id: str, mailbox_id: Optional[int], mailbox_email: str, raw: bytes, contacted: Set[str]) -> str:
     """One message. Returns 'reply', 'auto_reply', 'bounce', 'duplicate' or 'ignored'."""
     from engines.native_imap_sync import imap_sync_engine
@@ -101,6 +113,7 @@ def handle(org_id: str, mailbox_id: Optional[int], mailbox_email: str, raw: byte
     sender = (ADDRESS.findall(str(msg.get("From", ""))) or [""])[-1].lower()
     if sender.split("@")[0] in ("mailer-daemon", "postmaster"):
         return "bounce" if _bounce(org_id, msg, raw, contacted) else "ignored"
+    _invite(org_id, msg, contacted)
     if sender not in contacted:
         return "ignored"
     message_id = str(msg.get("Message-ID", "")).strip() or None

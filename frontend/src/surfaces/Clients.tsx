@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WhatWorks } from '../components/clients/WhatWorks';
 import type { FC } from 'react';
 import { PageHeader, Tabs } from '../components/ui';
 import { PipelineBoard } from '../components/clients/Pipeline';
@@ -36,7 +37,7 @@ export const Clients: FC<{
       />
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
       {tab === 'pipeline' && <PipelineBoard onOpen={setOpenLead} onSendEmail={onSendEmail} />}
-      {!isAuditor && tab === 'outreach' && <SequencesManager />}
+      {!isAuditor && tab === 'outreach' && <div className="space-y-4"><WhatWorks /><SequencesManager /></div>}
       {!isAuditor && tab === 'partners' && <Partners />}
       <ClientPage leadId={openLead} onClose={() => setOpenLead(null)} onSendEmail={onSendEmail} onOpenScraper={onOpenScraper} />
     </div>
