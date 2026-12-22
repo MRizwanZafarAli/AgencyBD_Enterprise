@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ImportLeads } from './ImportLeads';
 import type { FC, FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -394,6 +395,7 @@ export const PipelineBoard: FC<{
             <Download className="h-3.5 w-3.5" />
             CSV
           </Button>
+          <ImportLeads onDone={pipe.reload} />
           <Button small variant="primary" onClick={() => setAdding((v) => !v)}>
             <Plus className="h-3.5 w-3.5" />
             Add Client
