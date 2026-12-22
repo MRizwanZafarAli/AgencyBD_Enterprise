@@ -59,6 +59,11 @@ class Housekeeper(threading.Thread):
                     logger.info("database backup written: %s", made.name)
             except Exception:
                 logger.exception("database backup failed")
+            try:
+                from workflows import replywatch
+                replywatch.poll_all()
+            except Exception:
+                logger.exception("reply check failed")
 
 
 def start() -> Optional[Housekeeper]:

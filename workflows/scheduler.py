@@ -176,6 +176,11 @@ class SequenceScheduler:
 
     @classmethod
     def run_due(cls, now: Optional[datetime] = None, limit: int = 50, workflow: Optional[OutreachSequenceWorkflow] = None) -> List[Dict[str, Any]]:
+        try:                                    # read replies first, so nobody who has answered gets a follow-up
+            from workflows import replywatch
+            replywatch.poll_all()
+        except Exception:
+            logger.exception("could not check for replies before sending")
         now = now or _now()
         workflow = workflow or OutreachSequenceWorkflow()
         with get_db() as db:

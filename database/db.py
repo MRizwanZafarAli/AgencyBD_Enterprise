@@ -1164,6 +1164,11 @@ def init_db():
         "ALTER TABLE mailboxes ADD COLUMN watch_marketplace_alerts INTEGER DEFAULT 0",
         "ALTER TABLE mailboxes ADD COLUMN watched_platforms TEXT DEFAULT '[\"fiverr\",\"upwork\",\"freelancer\",\"contra\",\"clutch\",\"toptal\",\"pph\",\"guru\"]'",
         "ALTER TABLE custom_channels ADD COLUMN sender_pattern TEXT DEFAULT ''",
+        "ALTER TABLE mailboxes ADD COLUMN read_replies INTEGER DEFAULT 0",
+        "ALTER TABLE mailboxes ADD COLUMN imap_host TEXT DEFAULT ''",
+        "ALTER TABLE mailboxes ADD COLUMN reply_last_uid INTEGER",
+        "ALTER TABLE mailboxes ADD COLUMN reply_checked_at TIMESTAMP",
+        "ALTER TABLE mailboxes ADD COLUMN reply_error TEXT DEFAULT ''",
     ):
         try:
             cursor.execute(sql)

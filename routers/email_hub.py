@@ -1175,6 +1175,47 @@ def sync_master_inbox(
         raise HTTPException(status_code=502, detail=f"IMAP sync failed: {e}")
 
 
+class ReplyWatchRequest(BaseModel):
+    enabled: bool
+    imap_host: str = Field("", max_length=255)
+
+
+@router.get("/inbox/watch")
+def reply_watch_status(principal: Principal = Depends(require_permission("leads:read"))):
+    """Which sending mailboxes are read for replies, when each was last checked and what went wrong."""
+    from workflows import replywatch
+    with get_db() as db:
+        rows = db.execute("""SELECT m.id, m.email, m.read_replies, m.imap_host, m.reply_checked_at, m.reply_error, c.smtp_host
+                             FROM mailboxes m LEFT JOIN mailbox_credentials c ON c.mailbox_id = m.id AND c.org_id = m.org_id
+                             WHERE m.org_id = ? ORDER BY m.id""", (principal.org_id,)).fetchall()
+    return {"mailboxes": [{"id": r["id"], "email": r["email"], "enabled": bool(r["read_replies"]), "has_password": bool(r["smtp_host"]),
+                           "imap_host": r["imap_host"] or replywatch.imap_host_for(r["smtp_host"] or ""),
+                           "last_checked_at": r["reply_checked_at"], "error": r["reply_error"] or ""} for r in rows]}
+
+
+@router.post("/inbox/watch/check")
+def reply_watch_check(principal: Principal = Depends(require_permission("outreach:dispatch"))):
+    from workflows import replywatch
+    return {"results": replywatch.poll_all(principal.org_id)}
+
+
+@router.post("/inbox/watch/{mailbox_id}")
+def reply_watch_set(mailbox_id: int, req: ReplyWatchRequest, principal: Principal = Depends(require_permission("outreach:dispatch"))):
+    host = req.imap_host.strip().lower()
+    if host and not is_valid_hostname(host):
+        raise HTTPException(status_code=400, detail="That is not a mail server name.")
+    with get_db() as db:
+        if not db.execute("SELECT 1 FROM mailboxes WHERE id = ? AND org_id = ?", (mailbox_id, principal.org_id)).fetchone():
+            raise HTTPException(status_code=404, detail="Mailbox not found.")
+        if req.enabled and not db.execute("SELECT 1 FROM mailbox_credentials WHERE mailbox_id = ? AND org_id = ?",
+                                          (mailbox_id, principal.org_id)).fetchone():
+            raise HTTPException(status_code=409, detail="Add this mailbox's password first (Mailboxes, then Edit).")
+        db.execute("UPDATE mailboxes SET read_replies = ?, imap_host = ?, reply_error = '' WHERE id = ? AND org_id = ?",
+                   (int(req.enabled), host, mailbox_id, principal.org_id))
+        db.commit()
+    return {"ok": True, "enabled": req.enabled}
+
+
 @router.post("/inbox/ingest")
 def ingest_master_inbox_reply(
     req: IngestInboxRequest,

@@ -78,7 +78,7 @@ async def lifespan(_app: FastAPI):
     keeper = None
     try:
         from workflows import housekeeping as _housekeeping
-        keeper = _housekeeping.start()                  # daily backup
+        keeper = _housekeeping.start()                  # daily backup, reply checks
     except Exception:
         logger.exception("could not start housekeeping")
     if os.getenv("AGENCYBD_SCHEDULER", "off").lower() in ("on", "true", "1"):

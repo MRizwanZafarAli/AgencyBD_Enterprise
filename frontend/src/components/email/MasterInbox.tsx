@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { Archive, Check, Inbox, Mail, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { Badge, Button, Card, Select, field } from '../ui';
 import { apiFetch, apiErrorMessage } from '../../lib/api';
+import { ReplyWatch } from './ReplyWatch';
 
 export interface InboxMessage {
   id: number;
@@ -140,6 +141,7 @@ export const MasterInbox: FC<{
 
   return (
     <div className="space-y-4">
+      <ReplyWatch onChecked={loadInbox} />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

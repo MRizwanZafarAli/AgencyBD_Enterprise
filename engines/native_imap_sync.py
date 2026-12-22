@@ -5,13 +5,12 @@ auto-pauses active sequences on reply, classifies intent via ReplyAgent,
 auto-suppresses opt-outs, and stores unified thread messages in `inbox_messages`.
 """
 
-import email
 import imaplib
 import logging
-from email.header import decode_header
 from email.utils import parseaddr
 from typing import Any, Dict, List, Optional
 
+from agents.inbound_webhook_router import InboundWebhookRouter
 from agents.reply_agent import ReplyAgent
 from core.hooks import event_bus
 from database.db import get_db
@@ -20,40 +19,6 @@ from net.validate import is_valid_hostname
 logger = logging.getLogger("AgencyBD.imap_sync")
 
 HOOK_INBOUND_REPLY = "on_inbound_reply"
-
-
-def _decode_header_str(raw_val: Optional[str]) -> str:
-    if not raw_val:
-        return ""
-    parts = decode_header(raw_val)
-    decoded = []
-    for chunk, charset in parts:
-        if isinstance(chunk, bytes):
-            decoded.append(chunk.decode(charset or "utf-8", errors="replace"))
-        else:
-            decoded.append(str(chunk))
-    return "".join(decoded).strip()
-
-
-def _extract_plain_body(msg: email.message.Message) -> str:
-    if msg.is_multipart():
-        for part in msg.walk():
-            ctype = part.get_content_type()
-            disp = str(part.get("Content-Disposition") or "")
-            if ctype == "text/plain" and "attachment" not in disp.lower():
-                payload = part.get_payload(decode=True)
-                if payload:
-                    return payload.decode(part.get_content_charset() or "utf-8", errors="replace").strip()
-        for part in msg.walk():
-            if part.get_content_type() == "text/html":
-                payload = part.get_payload(decode=True)
-                if payload:
-                    return payload.decode(part.get_content_charset() or "utf-8", errors="replace").strip()
-    else:
-        payload = msg.get_payload(decode=True)
-        if payload:
-            return payload.decode(msg.get_content_charset() or "utf-8", errors="replace").strip()
-    return ""
 
 
 class NativeImapSyncEngine:
@@ -143,7 +108,7 @@ class NativeImapSyncEngine:
 
         # Global Suppression Guard: immediately suppress on unsubscribe reply
         cat_lower = str(triage.get("category") or "").lower()
-        body_lower = (body or "").lower()
+        body_lower = InboundWebhookRouter.strip_email_quotes(body or "").lower()
         if cat_lower == "unsubscribe" or any(p in body_lower for p in ("unsubscribe", "opt out", "opt-out", "remove me from")):
             from compliance.suppression import KeyedSuppressionVault
             KeyedSuppressionVault.suppress(
@@ -219,48 +184,23 @@ class NativeImapSyncEngine:
         password: str,
         mailbox_email: str,
         mailbox_id: Optional[int] = None,
-        limit: int = 20,
+        limit: int = 20,          # kept for the API; reading is capped in replywatch
     ) -> Dict[str, Any]:
-        """Connects over IMAP4_SSL, reads recent UNSEEN emails, and ingests them."""
+        """Reads replies from contacted addresses, without changing anything in the mailbox."""
         if not is_valid_hostname(imap_host):
             raise ValueError(f"Invalid IMAP hostname: {imap_host}")
 
-        ingested: List[Dict[str, Any]] = []
-        client = imaplib.IMAP4_SSL(imap_host, int(imap_port), timeout=12)
+        from workflows import replywatch
+        client = imaplib.IMAP4_SSL(imap_host, int(imap_port), timeout=20)
         try:
             client.login(username, password)
-            client.select("INBOX")
-            typ, data = client.search(None, "UNSEEN")
-            if typ != "OK" or not data or not data[0]:
-                return {"ok": True, "synced_count": 0, "messages": []}
-
-            uids = data[0].split()[-limit:]
-            for uid in uids:
-                f_typ, msg_data = client.fetch(uid, "(RFC822)")
-                if f_typ != "OK" or not msg_data or not msg_data[0]:
-                    continue
-                raw_bytes = msg_data[0][1]
-                if not isinstance(raw_bytes, (bytes, bytearray)):
-                    continue
-                msg = email.message_from_bytes(raw_bytes)
-                res = self.ingest_inbound_message(
-                    org_id=org_id,
-                    mailbox_id=mailbox_id,
-                    sender_email=_decode_header_str(msg.get("From")),
-                    recipient_email=mailbox_email,
-                    subject=_decode_header_str(msg.get("Subject")) or "(no subject)",
-                    body=_extract_plain_body(msg) or "(empty body)",
-                    message_id=(msg.get("Message-ID") or "").strip() or None,
-                    in_reply_to=(msg.get("In-Reply-To") or "").strip() or None,
-                )
-                ingested.append(res)
+            counts = replywatch.read(client, org_id, mailbox_id, mailbox_email, None)["counts"]
         finally:
             try:
                 client.logout()
             except Exception:
                 pass
-
-        return {"ok": True, "synced_count": len(ingested), "messages": ingested}
+        return {"ok": True, "synced_count": counts["reply"] + counts["auto_reply"] + counts["bounce"], "counts": counts}
 
 
 imap_sync_engine = NativeImapSyncEngine()
