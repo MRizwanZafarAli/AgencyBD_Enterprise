@@ -460,7 +460,6 @@ def search_cities(query: str = Query(..., max_length=100), principal: Principal 
     return {"query": query, "results": GeoDatabase.search_cities_globally(query)}
 
 
-
 # ==================== Live Inbound Webhook Ingress ====================
 
 @app.post("/api/webhooks/inbound")
@@ -558,124 +557,12 @@ from engines.native_copy_coach import NativeCopyCoach
 from engines.native_waterfall_orchestrator import NativeWaterfallOrchestrator
 from engines.native_smartlead_router import NativeSmartleadRouter
 
-native_verifier = NativeSMTPVerifier()
-native_fingerprinter = NativeTechStackFingerprinter()
-native_deanonymizer = NativeVisitorDeanonymizer()
 native_warmup = NativeWarmupEngine()
-native_sales_intel = NativeSalesIntelligence()
-native_waterfall = NativeWaterfallOrchestrator()
-
-class EmailVerifyRequest(BaseModel):
-    email: str
-
-class DomainAuditRequest(BaseModel):
-    domain: str
-
-class IPDeanonymizeRequest(BaseModel):
-    ip_address: str
-
-class SalesTranscriptRequest(BaseModel):
-    transcript: str
-    founder_speaker_label: Optional[str] = "Alex"
-
-class VideoPitchRequest(BaseModel):
-    prospect_name: str
-    company_name: str
-    domain: str
-    lcp_score: Optional[float] = None
-    missing_headers: Optional[List[str]] = None
-    proof_point: Optional[str] = None
-
-class CopyScoreRequest(BaseModel):
-    subject: str
-    body: str
-
-class WaterfallEnrichRequest(BaseModel):
-    first_name: str
-    last_name: str
-    company_name: str
-    domain: str
-    title: Optional[str] = "Decision Maker"
-
-class SmartleadRouteRequest(BaseModel):
-    recipient_mx_host: str
-    available_inboxes: List[Dict[str, str]]
-
-class SpintaxRequest(BaseModel):
-    template_text: str
-
-@app.post("/api/native/verify_email")
-def native_verify_email_endpoint(req: EmailVerifyRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return native_verifier.verify_email(req.email)
-
-@app.post("/api/native/fingerprint_tech")
-def native_fingerprint_tech_endpoint(req: DomainAuditRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return native_fingerprinter.analyze_domain(req.domain)
-
-@app.post("/api/native/deanonymize_visitor")
-def native_deanonymize_visitor_endpoint(req: IPDeanonymizeRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return native_deanonymizer.resolve_ip(req.ip_address)
-
-@app.post("/api/native/analyze_sales_call")
-def native_analyze_sales_call_endpoint(req: SalesTranscriptRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return native_sales_intel.analyze_transcript(req.transcript, req.founder_speaker_label or "Alex")
-
-@app.post("/api/native/generate_video_storyboard")
-def native_generate_video_storyboard_endpoint(req: VideoPitchRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return NativeMultimodalGenerator.generate_video_pitch_storyboard(
-        prospect_name=req.prospect_name,
-        company_name=req.company_name,
-        domain=req.domain,
-        lcp_score=req.lcp_score,
-        missing_headers=req.missing_headers,
-        proof_point=req.proof_point,
-    )
-
-@app.post("/api/native/score_copy")
-def native_score_copy_endpoint(req: CopyScoreRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return NativeCopyCoach.score_draft(req.subject, req.body)
-
-@app.post("/api/native/waterfall_enrich")
-def native_waterfall_enrich_endpoint(req: WaterfallEnrichRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return native_waterfall.run_waterfall_enrichment(
-        first_name=req.first_name,
-        last_name=req.last_name,
-        company_name=req.company_name,
-        domain=req.domain,
-        title=req.title or "Decision Maker"
-    )
-
-@app.post("/api/native/route_smartlead")
-def native_route_smartlead_endpoint(req: SmartleadRouteRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return NativeSmartleadRouter.match_esp_sender(req.recipient_mx_host, req.available_inboxes)
-
-@app.post("/api/native/parse_spintax")
-def native_parse_spintax_endpoint(req: SpintaxRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    return {"generated_variant": NativeSmartleadRouter.parse_spintax(req.template_text)}
-
-class ObjectionSimulateRequest(BaseModel):
-    objection_text: str
-
-@app.post("/api/native/simulate_objection")
-def native_simulate_objection_endpoint(req: ObjectionSimulateRequest, principal: Principal = Depends(require_permission("leads:read"))):
-    return NativeSalesIntelligence().simulate_objection(req.objection_text)
-
-@app.get("/api/native/objection_battlecards")
-def native_objection_battlecards_endpoint(principal: Principal = Depends(require_permission("leads:read"))):
-    return NativeSalesIntelligence().list_battlecards()
-
-
-
-
-
 
 
 from engines.native_browser_service import NativeBrowserService
 
 browser_service = NativeBrowserService()
-
-
-
 
 
 class BrowserRenderRequest(BaseModel):
@@ -684,10 +571,6 @@ class BrowserRenderRequest(BaseModel):
 class BrowserScreenshotRequest(BaseModel):
     domain: str
     viewport: Optional[str] = "desktop"
-
-
-
-
 
 
 @app.post("/api/browser/render")
@@ -748,7 +631,6 @@ class InteractiveHeadedRequest(BaseModel):
     session_id: Optional[str] = "default"
 
 
-
 @app.post("/api/browser/interactive/navigate")
 def interactive_browser_navigate(req: InteractiveNavigateRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
     """Navigates the interactive browser session with Human Touch support and returns viewport screenshot."""
@@ -769,13 +651,6 @@ def interactive_browser_launch_headed(req: InteractiveHeadedRequest, principal: 
         raise _fail(e)
 
 
-
-
-
-
-
-
-
 # ==================== Phase 1: Website Doctor, Briefing & Presence Rescue ====================
 from intel.resolver import CompanyResolver
 from intel.company_brief import CompanyBriefEngine
@@ -785,121 +660,10 @@ from intel import local_hunt
 from auditors.engine import WebsiteDoctorEngine
 from database.models import AuditRunRepository, CompanyRepository
 
-class ResolveCompanyRequest(BaseModel):
-    company_name: str
-    hint_domain: Optional[str] = None
 
 class WebsiteDoctorAuditRequest(BaseModel):
     domain: str
     company_id: Optional[int] = None
-
-class PresenceEvaluationRequest(BaseModel):
-    business_name: str
-    city: str
-    domain: Optional[str] = None
-
-@app.post("/api/companies/resolve")
-def resolve_company_endpoint(req: ResolveCompanyRequest, principal: Principal = Depends(require_permission("leads:create"))):
-    org = principal.org_id
-    return CompanyResolver.resolve_domain_from_name(req.company_name, req.hint_domain, org_id=org)
-
-@app.get("/api/companies/{company_id}/brief")
-def get_company_brief_endpoint(company_id: int, principal: Principal = Depends(require_permission("leads:read"))):
-    """Read-only: builds the brief from evidence already stored. Never fetches or audits."""
-    try:
-        return CompanyBriefEngine.generate_brief(company_id, principal.org_id, refresh=False)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="Company not found")
-
-@app.post("/api/companies/{company_id}/brief")
-def refresh_company_brief_endpoint(company_id: int, principal: Principal = Depends(require_permission("pipeline:run"))):
-    """Fetches the homepage, runs the Website Doctor, stores new evidence, and returns the refreshed brief."""
-    try:
-        return CompanyBriefEngine.generate_brief(company_id, principal.org_id, refresh=True)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="Company not found")
-
-@app.post("/api/companies/presence")
-def evaluate_presence_endpoint(req: PresenceEvaluationRequest, principal: Principal = Depends(require_permission("leads:read"))):
-    return PresenceRescueEngine.evaluate_presence(req.business_name, req.city, req.domain, org_id=principal.org_id)
-
-class LocalHuntRequest(BaseModel):
-    category: str
-    city: str
-    limit: int = 20
-    provider: Optional[str] = None  # "google" | "osm"; default google if keyed, else osm
-
-class LocalHuntSaveRequest(BaseModel):
-    name: str
-    city: str
-    domain: Optional[str] = None
-    phone: Optional[str] = None
-    address: Optional[str] = None
-    rating: float = 0.0
-    reviews: int = 0
-    classification: str
-    place_id: Optional[str] = None
-    category: Optional[str] = None
-    provider: Optional[str] = None
-    pitch_strategy: Optional[Dict[str, Any]] = None
-    notes: Optional[str] = None
-
-@app.get("/api/hunt/local/providers")
-def local_hunt_providers(principal: Principal = Depends(require_permission("leads:read"))):
-    return local_hunt.provider_status()
-
-@app.post("/api/hunt/local")
-def local_hunt_search(req: LocalHuntRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    """Finds local businesses and ranks how winnable they are. Results are not stored until you save one."""
-    return local_hunt.hunt(req.category, req.city, req.limit, req.provider, org_id=principal.org_id)
-
-@app.post("/api/hunt/local/save")
-def local_hunt_save(req: LocalHuntSaveRequest, principal: Principal = Depends(require_permission("leads:create"))):
-    """Saves one result as a lead with full pitch strategy attached."""
-    key = req.domain or f"nosite-{(req.place_id or req.name).lower().replace(' ', '-')[:60]}.invalid"
-    note_parts = [f"WEB PRESENCE: {req.classification}"]
-    if req.pitch_strategy:
-        if req.pitch_strategy.get("angle"):
-            note_parts.append(f"PITCH ANGLE: {req.pitch_strategy.get('angle')}")
-        if req.pitch_strategy.get("value_estimate"):
-            note_parts.append(f"EST VALUE: {req.pitch_strategy.get('value_estimate')}")
-        if req.pitch_strategy.get("cold_pitch_hook"):
-            note_parts.append(f"COLD HOOK: {req.pitch_strategy.get('cold_pitch_hook')}")
-    if req.notes:
-        note_parts.append(req.notes)
-
-    channel = "google_maps" if req.provider == "google" else "map_osm"
-    lead = LeadRepository.create_or_get_lead(
-        company_name=req.name, domain=key, phone=req.phone, address=req.address, rating=req.rating or 0.0,
-        reviews_count=req.reviews, source_channel=channel, source_query=f"{req.category or ''} in {req.city}".strip(),
-        notes=" | ".join(note_parts), org_id=principal.org_id)
-    return lead
-
-@app.post("/api/hunt/local/batch_save")
-def local_hunt_batch_save(items: List[LocalHuntSaveRequest], principal: Principal = Depends(require_permission("leads:create"))):
-    """Saves multiple hunt results as leads in a single 1-click batch action."""
-    saved_leads = []
-    for req in items:
-        key = req.domain or f"nosite-{(req.place_id or req.name).lower().replace(' ', '-')[:60]}.invalid"
-        note_parts = [f"WEB PRESENCE: {req.classification}"]
-        if req.pitch_strategy:
-            if req.pitch_strategy.get("angle"):
-                note_parts.append(f"PITCH ANGLE: {req.pitch_strategy.get('angle')}")
-            if req.pitch_strategy.get("value_estimate"):
-                note_parts.append(f"EST VALUE: {req.pitch_strategy.get('value_estimate')}")
-        channel = "google_maps" if req.provider == "google" else "map_osm"
-        lead = LeadRepository.create_or_get_lead(
-            company_name=req.name, domain=key, phone=req.phone, address=req.address, rating=req.rating or 0.0,
-            reviews_count=req.reviews, source_channel=channel, source_query=f"{req.category or ''} in {req.city}".strip(),
-            notes=" | ".join(note_parts), org_id=principal.org_id)
-        saved_leads.append(lead)
-    return {"saved_count": len(saved_leads), "leads": saved_leads}
-
-
-class LocalHuntProbeRequest(BaseModel):
-    name: str
-    city: str
-    website: Optional[str] = None
 
 
 class DealStageUpdateRequest(BaseModel):
@@ -918,74 +682,6 @@ class DealCreateRequest(BaseModel):
     notes: Optional[str] = None
 
 
-@app.post("/api/hunt/local/probe_presence")
-def local_hunt_probe_presence(req: LocalHuntProbeRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    """Probes web presence and DNS/SSL reachability for a specific business."""
-    return local_hunt.probe_presence_live(req.name, req.city, req.website, org_id=principal.org_id)
-
-
-_DEMO_SITES: Dict[str, Dict[str, Any]] = {}
-DEMO_TTL_SECONDS = 14 * 24 * 3600
-
-
-class DemoSiteRequest(BaseModel):
-    name: str
-    category: str = "Local Business"
-    city: str = ""
-    address: Optional[str] = None
-    phone: Optional[str] = None
-    offer: str = "web_design"
-
-
-@app.post("/api/hunt/local/demo_site")
-def create_local_demo_site(req: DemoSiteRequest, principal: Principal = Depends(require_permission("pipeline:run"))):
-    """Generates a live 1-page interactive mockup URL with noindex guardrails and 14-day TTL."""
-    import html as _html
-    import re as _re
-    import secrets as _sec
-    import time as _time
-    slug = f"{_re.sub(r'[^a-z0-9]+', '-', req.name.lower()).strip('-')[:32] or 'demo'}-{_sec.token_hex(3)}"
-    n = _html.escape(req.name)
-    cat = _html.escape(req.category or "Local Specialist")
-    cty = _html.escape(req.city or "Your Area")
-    addr = _html.escape(req.address or cty)
-    ph = _html.escape(req.phone or "(Call for appointment)")
-    tel_href = _re.sub(r"[^\d+]", "", req.phone or "")
-    _DEMO_SITES[slug] = {
-        "expires_at": _time.time() + DEMO_TTL_SECONDS,
-        "html": f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-<meta name="robots" content="noindex, nofollow"/>
-<title>{n} — Preview Mockup</title>
-<style>
-body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#f8fafc;line-height:1.5}}
-.bar{{position:sticky;top:0;z-index:20;background:rgba(15,118,110,.95);backdrop-filter:blur(8px);color:#fff;padding:10px 20px;font-size:13px;text-align:center;font-weight:600;border-bottom:1px solid rgba(255,255,255,.15)}}
-.hero{{max-width:920px;margin:48px auto;padding:0 24px}}
-.pill{{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(45,212,191,.15);color:#5eead4;font-size:12px;font-weight:600}}
-h1{{font-size:clamp(2rem,4vw,3.1rem);margin:14px 0 12px;line-height:1.1}}
-p{{color:#cbd5e1;max-width:620px;font-size:16px}}
-.cta{{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}}
-.btn{{padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px}}
-.btn-p{{background:#14b8a6;color:#04211f}}.btn-s{{border:1px solid #334155;color:#f8fafc}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:40px}}
-.card{{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px}}
-</style></head><body>
-<div class="bar">Concept preview prepared for {n} — Book a 5-min walkthrough</div>
-<section class="hero">
-<span class="pill">{cat} · {cty}</span>
-<h1>{n}</h1>
-<p>Modern mobile-first website &amp; instant booking experience built for {n} in {cty}. Fast load speed, SSL secured, and click-to-book ready.</p>
-<div class="cta">
-{"<a class='btn btn-p' href='tel:" + tel_href + "'>Call " + ph + "</a>" if tel_href else "<span class='btn btn-p'>Book Online Now</span>"}
-<a class="btn btn-s" href="#details">Location &amp; Hours</a>
-</div>
-<div id="details" class="grid">
-<div class="card"><strong>Fast Mobile Booking</strong><p style="font-size:13px;margin:6px 0 0">Turn local map searches into confirmed appointments in under 30 seconds.</p></div>
-<div class="card"><strong>Verified Local Trust</strong><p style="font-size:13px;margin:6px 0 0">Showcase reviews, services, and clear pricing right above the fold.</p></div>
-<div class="card"><strong>Visit Us</strong><p style="font-size:13px;margin:6px 0 0">{addr}<br/>{ph}</p></div>
-</div></section></body></html>""",
-    }
-    return {"slug": slug, "demo_url": f"/api/demo/{slug}", "expires_in_days": 14}
 
 
 @app.get("/api/demo/{slug}")
@@ -1245,7 +941,6 @@ def merge_pipeline_deals(req: MergeDealsRequest, principal: Principal = Depends(
     return {"merged_into": req.keep_id, "removed": req.remove_id, "reparented": reparented}
 
 
-
 from llm import reasoning as llm_reasoning
 
 @app.post("/api/opportunities/{opportunity_id}/analyze")
@@ -1256,14 +951,6 @@ def analyze_opportunity_fit(opportunity_id: int, principal: Principal = Depends(
     except LookupError:
         raise HTTPException(status_code=404, detail="Opportunity not found")
 
-@app.post("/api/companies/{company_id}/brief/summary")
-def summarize_company_brief(company_id: int, principal: Principal = Depends(require_permission("outreach:draft"))):
-    """LLM summary of the stored brief; every sentence cites evidence ids."""
-    try:
-        brief = CompanyBriefEngine.generate_brief(company_id, principal.org_id, refresh=False)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="Company not found")
-    return llm_reasoning.summarize_brief(brief, principal.org_id)
 
 from workflows import digest as digest_mod
 
@@ -1653,6 +1340,8 @@ from routers.invoices import router as invoices_router
 from routers.outcomes import router as outcomes_router
 from routers.meetings import router as meetings_router
 from routers.accounts import router as accounts_router
+from routers.company_hunt import router as company_hunt_router, _DEMO_SITES
+from routers.native_tools import router as native_tools_router
 from routers.client_portal import router as client_portal_router
 app.include_router(proposals_smartlinks_router)
 app.include_router(report_shares_router)
@@ -1661,6 +1350,8 @@ app.include_router(invoices_router)
 app.include_router(outcomes_router)
 app.include_router(meetings_router)
 app.include_router(accounts_router)
+app.include_router(company_hunt_router)
+app.include_router(native_tools_router)
 app.include_router(client_portal_router)
 from routers.tenders import router as tenders_router
 app.include_router(tenders_router)
@@ -1761,48 +1452,6 @@ def resolve_work_item(item_id: int, req: ResolveWorkItemRequest, principal: Prin
 
 
 from intel import advisor
-
-
-@app.get("/api/companies/{company_id}/advice")
-def company_advice(company_id: int, principal: Principal = Depends(require_permission("leads:read"))):
-    """Recommendations from stored audit findings, mapped to your services. No AI key needed."""
-    return advisor.recommendations(company_id, principal.org_id)
-
-
-@app.get("/api/companies/{company_id}/audit_history")
-def company_audit_history(company_id: int, principal: Principal = Depends(require_permission("leads:read"))):
-    """Past checks of this site and what changed between the last two."""
-    from intel import clinic
-    return {"audits": clinic.history(principal.org_id, company_id), "change": clinic.change(principal.org_id, company_id)}
-
-
-@app.get("/api/companies/{company_id}/teardown")
-def company_teardown(company_id: int, principal: Principal = Depends(require_permission("leads:read"))):
-    """A written teardown (Markdown) built only from the latest completed audit. 422 if the site has not been examined."""
-    from intel import clinic
-    try:
-        out = clinic.teardown(principal.org_id, company_id)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="Company not found")
-    if out is None:
-        raise HTTPException(status_code=422, detail="Examine the site first; there is no completed audit to write about.")
-    return out
-
-
-@app.get("/api/companies/{company_id}/offer")
-def company_offer(company_id: int, principal: Principal = Depends(require_permission("leads:read"))):
-    """A one-page fixed-price offer (Markdown) from the latest completed check and your own service prices. Blanks are listed in `needs`; 422 without a completed check."""
-    from proposals.offer import build_offer
-    try:
-        return build_offer(principal.org_id, company_id)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="Company not found")
-
-
-@app.post("/api/companies/{company_id}/advice/ai")
-def company_advice_ai(company_id: int, principal: Principal = Depends(require_permission("outreach:draft"))):
-    """Plain-language recommendations written by the model; uncited or off-catalog items are dropped. 503 without a model."""
-    return advisor.advise(company_id, principal.org_id)
 
 
 from workflows import rescan as rescan_mod
@@ -2136,7 +1785,5 @@ if os.path.exists(frontend_dist):
             response.headers["Expires"] = "0"
             return response
         raise HTTPException(status_code=404, detail="Frontend index.html not found")
-
-
 
 
