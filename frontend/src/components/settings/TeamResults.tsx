@@ -4,8 +4,13 @@ import { useApi } from '../../lib/hooks';
 
 interface Team { people: { name: string; sent: number; people: number; replied: number; clients: number; won: number }[] }
 
-/** Results per named account. Hidden until accounts exist, and from tiers without access to figures. */
+/** Results per named account. Hidden until accounts exist, and from tiers without access to figures (which are never asked). */
 export const TeamResults: FC = () => {
+  const me = useApi<{ permissions: string[] }>('/api/auth/me');
+  return me.data?.permissions.some((p) => p === '*' || p === 'metrics:read') ? <Table /> : null;
+};
+
+const Table: FC = () => {
   const team = useApi<Team>('/api/analytics/team');
   if (!team.data?.people.length) return null;
   return (
