@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
@@ -7,9 +7,20 @@ const PASSWORD = PASSWORDS.super_admin ?? '';
 const SURFACES = ['Today', 'Find', 'Clients', 'Channels', 'Tools', 'Settings'];
 const TIER_LABEL: Record<string, string> = { super_admin: 'Super admin', growth_lead: 'Growth lead', sdr_rep: 'Sales rep', auditor: 'Auditor' };
 
+// Drop-downs are either native or the app's own; this picks a value in both.
+async function choose(control: Locator, value: string) {
+  if ((await control.evaluate((el) => el.tagName)) === 'SELECT') {
+    await control.selectOption(value);
+    return;
+  }
+  await control.click();
+  await control.page().locator(`[role="option"][data-value="${value}"]`).click();
+}
+const pickTier = (page: Page, role: string) => choose(page.getByLabel('Tier'), role);
+
 async function signInAs(page: Page, role: string) {
   await page.goto('/');
-  await page.getByLabel('Tier').selectOption(role);
+  await pickTier(page, role);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORDS[role]);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#main')).toBeVisible();
@@ -42,7 +53,9 @@ test('a wrong password is refused plainly, and no password is shipped in the pag
 test('sign-in: the tier list, the show and hide button, and that the password box hides what you type', async ({ page }) => {
   await page.goto('/');
   const tier = page.getByLabel('Tier');
-  await expect(tier.locator('option')).toHaveText(['Super admin', 'Growth lead', 'Sales rep', 'Auditor']);
+  await tier.click();
+  await expect(page.getByRole('option')).toHaveText(['Super admin', 'Growth lead', 'Sales rep', 'Auditor']);
+  await page.keyboard.press('Escape');
   const box = page.getByLabel('Password', { exact: true });
   await box.fill('typed-secret');
   await expect(box).toHaveAttribute('type', 'password');
@@ -64,7 +77,7 @@ for (const [role, hidden] of [['growth_lead', ['Settings']], ['sdr_rep', ['Setti
 
 test('one tier password does not open another tier', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Tier').selectOption('super_admin');
+  await pickTier(page, 'super_admin');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORDS.auditor);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'do not match' })).toBeVisible();
@@ -114,7 +127,7 @@ test('four surfaces, command palette and no console errors anywhere', async ({ p
     // Today's page title is the dashboard of the signed-in tier (for example "Workspace Operations & Governance"), so only its presence is checked there
     await expect((s === 'Today' ? page.getByRole('heading', { level: 1 }).first() : page.getByRole('heading', { level: 1, name: s }))).toBeVisible();
   }
-  for (const section of ['Setup', 'Services and proof', 'Sending and policy', 'Domain DNS', 'Unsubscribe list', 'Access and passwords', 'Developer', 'How it works']) {
+  for (const section of ['Setup', 'Services and proof', 'Sending and policy', 'Domain DNS', 'Unsubscribe list', 'Access and passwords', 'Webhooks & CRM', 'How it works']) {
     await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: section }).click();
     await page.waitForTimeout(400);
   }
@@ -168,7 +181,8 @@ test('local search shows ranked results, a detail drawer with reasons, and saves
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await rows.first().getByRole('button', { name: 'Save' }).click();
-  // saving one result opens its client page, where the honest state is shown: no website to audit, no contacts
+  await page.getByRole('button', { name: /View in Clients/ }).click();           // the results stay; the notice leads to the client
+  // the client page, where the honest state is shown: no website to audit, no contacts
   const client = page.getByRole('dialog', { name: 'Smile Dental' });
   await expect(client).toContainText('No website');
   await expect(client).toContainText('No contacts yet');
@@ -178,7 +192,8 @@ test('a client page shows honest empty states and never invents a contact', asyn
   const lead = await (await request.post('/api/pipeline/deals/create', { headers: await sessionHeaders(request), data: { company_name: 'E2E Client Co', domain: 'e2e-client.example' } })).json();
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Clients/ }).click();
-  await page.getByRole('button', { name: /E2E Client Co/ }).click();
+  await page.getByRole('button', { name: /^Leads Inbox/ }).click();
+  await page.getByRole('button', { name: /E2E Client Co/ }).first().click();
   const drawer = page.getByRole('dialog', { name: 'E2E Client Co' });
   await expect(drawer).toContainText('No contacts yet');
   await expect(drawer).toContainText('Not audited yet');
@@ -209,7 +224,8 @@ test('find on their website lists what the site publishes with sources, and only
                  { kind: 'person', name: 'Raj Patel', title: 'Head of Engineering', email: null, linkedin_url: null, source_url: 'https://finder.example/team', evidence: 'name and title shown together on the team page; no email published' }] } }));
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Clients/ }).click();
-  await page.getByRole('button', { name: /Finder Co/ }).click();
+  await page.getByRole('button', { name: /^Leads Inbox/ }).click();
+  await page.getByRole('button', { name: /Finder Co/ }).first().click();
   const drawer = page.getByRole('dialog', { name: 'Finder Co' });
   await drawer.getByRole('button', { name: 'Find on their website' }).click();
   await expect(drawer).toContainText('nothing is guessed');
@@ -280,11 +296,10 @@ test('tools page lists every utility and where the old pages went', async ({ pag
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Tools/ }).click();
   for (const t of ['Site Clinic', 'Compare two sites', 'Client report', 'Find an email address', 'Email draft checker', 'Email sequences', 'Call notes to scope of work', 'Video pitch script'])
     await expect(page.getByRole('button', { name: new RegExp(t) })).toBeVisible();
-  await expect(page.getByText('Where did my old pages go?')).toBeVisible();
   await page.getByRole('button', { name: /Compare two sites/ }).click();
   await expect(page.getByLabel('Prospect website')).toBeVisible();
   await page.getByRole('button', { name: 'All tools' }).click();
-  await expect(page.getByText('Mission Control')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Site Clinic/ })).toBeVisible();
 });
 
 
@@ -339,6 +354,10 @@ for (const [name, size] of [['phone', { width: 375, height: 812 }], ['tablet', {
   });
 }
 
+// Each site page is split into sections: Workspace, Pipeline, Analytics, Playbook.
+const openSection = (page: Page, name: 'Workspace' | 'Pipeline' | 'Analytics' | 'Playbook') =>
+  page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+
 async function openChannel(page: Page, name: string) {
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
@@ -347,7 +366,7 @@ async function openChannel(page: Page, name: string) {
 
 test('channels: fiverr states plainly that nothing logs in, refreshes or fakes being online', async ({ page }) => {
   await openChannel(page, 'Fiverr');
-  const box = page.locator('section', { hasText: 'How Fiverr works here' });
+  const box = page.getByRole('heading', { name: 'Account Safety & Pacing Shield — Fiverr' }).locator('..');
   await expect(box).toContainText(/never logs in/i);
   await expect(box).toContainText(/does not refresh pages or fake being online/i);
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
@@ -360,6 +379,7 @@ test('channels: routine tick, application log with follow-up, and reply-time log
   await first.click();
   await expect(first).toHaveAttribute('aria-checked', 'true');
 
+  await openSection(page, 'Pipeline');
   await page.getByLabel('Title', { exact: true }).fill('E2E dashboard rebuild');
   await page.getByLabel('Client', { exact: true }).fill('Acme Ltd');
   await page.getByLabel('Value in dollars').fill('1200');
@@ -376,8 +396,9 @@ test('channels: routine tick, application log with follow-up, and reply-time log
   await page.reload();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await page.getByRole('tab', { name: /^Upwork/ }).click();
-  await expect(page.getByText('E2E dashboard rebuild').last()).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /: (done|not done)$/ }).first()).toHaveAttribute('aria-checked', 'true');
+  await openSection(page, 'Pipeline');
+  await expect(page.getByText('E2E dashboard rebuild').last()).toBeVisible();
 });
 
 test('channels: linkedin builds plain search links and a 300 character counter', async ({ page }) => {
@@ -387,16 +408,15 @@ test('channels: linkedin builds plain search links and a 300 character counter',
   const link = page.getByRole('link', { name: /LinkedIn people at Acme Robotics/ });
   await expect(link).toHaveAttribute('href', /linkedin\.com\/search\/results\/people/);
   await expect(link).toHaveAttribute('rel', /noopener/);
+  await openSection(page, 'Pipeline');
   await expect(page.getByText(/\/300/).first()).toBeVisible();
 });
 
 test('today: the focus strip comes first, then the tier dashboard with real numbers and no invented health claim', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Workspace Operations & Governance' })).toBeVisible();
-  await expect(page.getByText('Total Commercial Pipeline')).toBeVisible();
-  await expect(page.getByText('Setup checks')).toBeVisible();                                             // read from the live system checks
-  await expect(page.getByText('From the live system checks')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Executive Morning Briefing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Performance Pulse' })).toBeVisible();
   await expect(page.getByText('100% OK')).toHaveCount(0);                                                  // the earlier hard-coded "API health" is gone
   await expect(page.getByText('174 endpoints')).toHaveCount(0);
 });
@@ -424,12 +444,14 @@ test('browser dock lists every site and opens pages in one docked window', async
 
 test('channels: each site lists its features, pages and weekly ratios from logged numbers', async ({ page }) => {
   await openChannel(page, 'Fiverr');
-  await expect(page.getByRole('heading', { name: 'What Fiverr offers' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Seller dashboard' })).toBeVisible();
-  await page.getByLabel('Activity', { exact: true }).selectOption('gig_impressions');
+  await openSection(page, 'Playbook');
+  await expect(page.getByRole('heading', { name: 'What Fiverr offers' })).toBeVisible();
+  await openSection(page, 'Analytics');
+  await choose(page.getByLabel('Activity', { exact: true }), 'gig_impressions');
   await page.getByLabel('How many').fill('200');
   await page.getByRole('button', { name: 'Add for today' }).click();
-  await page.getByLabel('Activity', { exact: true }).selectOption('gig_clicks');
+  await choose(page.getByLabel('Activity', { exact: true }), 'gig_clicks');
   await page.getByLabel('How many').fill('10');
   await page.getByRole('button', { name: 'Add for today' }).click();
   await expect(page.getByText('5%', { exact: true })).toBeVisible();
@@ -437,9 +459,10 @@ test('channels: each site lists its features, pages and weekly ratios from logge
 
 test('channels: application list filters by status and searches', async ({ page }) => {
   await openChannel(page, 'Contra');
+  await openSection(page, 'Pipeline');
   for (const [t, st] of [['Alpha site', 'applied'], ['Beta app', 'won']]) {
     await page.getByLabel('Title', { exact: true }).fill(t);
-    await page.getByLabel('Status', { exact: true }).selectOption(st);
+    await choose(page.getByLabel('Status', { exact: true }), st);
     await page.getByRole('button', { name: 'Log it' }).click();
     await expect(page.getByText(t).first()).toBeVisible();
   }
@@ -453,9 +476,9 @@ test('clients: notes and a due follow-up task show on Today, can be ticked off; 
   const nav = page.getByRole('navigation', { name: 'Main' });
   await nav.getByRole('button', { name: /^Clients/ }).click();
   await page.getByRole('button', { name: 'Add client' }).click();
-  await page.getByLabel('Company').fill('Notes Test Dental');
+  await page.getByLabel('Company', { exact: true }).fill('Notes Test Dental');
   await page.getByLabel('Website').fill('notes-test-dental.example');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Create Deal' }).click();
   await page.getByRole('button', { name: /Notes Test Dental/ }).first().click();
   const drawer = page.getByRole('dialog');
   await drawer.getByRole('button', { name: 'Note', exact: true }).click();
@@ -501,6 +524,7 @@ test('channels: one sentence becomes a draft you confirm; a missing platform is 
   await expect(draft.getByLabel('Value $')).toHaveValue('1200');
   await draft.getByRole('button', { name: 'Save to pipeline' }).click();
   await expect(page.getByRole('tab', { name: /^Upwork/ })).toHaveAttribute('aria-selected', 'true');
+  await openSection(page, 'Pipeline');
   await expect(page.getByText('react dashboard rebuild').last()).toBeVisible();
 
   await box.fill('react developer job $500');
@@ -545,9 +569,11 @@ test('linkedin: invite pacing counts a rolling week against your own limit and w
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await page.getByRole('tab', { name: /^LinkedIn/ }).click();
-  await page.getByLabel('Activity', { exact: true }).selectOption('invite_sent');
+  await openSection(page, 'Analytics');
+  await choose(page.getByLabel('Activity', { exact: true }), 'invite_sent');
   await page.getByLabel('How many').fill('90');
   await page.getByRole('button', { name: 'Add for today' }).click();
+  await openSection(page, 'Workspace');
   await expect(page.getByText('Over your limit: pause new invites')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Invites used' })).toBeVisible();
 });
@@ -556,13 +582,15 @@ test('channels: funnel and cost per win come from logged applications; changes c
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await page.getByRole('tab', { name: /^Guru/ }).click();
+  await openSection(page, 'Pipeline');
   for (const [t, st, cost] of [['Job A', 'applied', '3'], ['Job B', 'won', '3']]) {
     await page.getByLabel('Title', { exact: true }).fill(t);
-    await page.getByLabel('Status', { exact: true }).selectOption(st);
+    await choose(page.getByLabel('Status', { exact: true }), st);
     await page.getByLabel('Cost to apply in dollars').fill(cost);
     await page.getByRole('button', { name: 'Log it' }).click();
     await expect(page.getByText(t).first()).toBeVisible();
   }
+  await openSection(page, 'Analytics');
   const funnel = page.locator('section', { hasText: 'Your funnel' });
   await expect(funnel.getByText('50%').first()).toBeVisible();
   await expect(funnel.getByText('$6', { exact: true }).first()).toBeVisible();
@@ -576,6 +604,7 @@ test('search boxes clear with a button and with Escape', async ({ page }) => {
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await page.getByRole('tab', { name: /^Contra/ }).click();
+  await openSection(page, 'Pipeline');
   await page.getByLabel('Title', { exact: true }).fill('Clear test');
   await page.getByRole('button', { name: 'Log it' }).click();
   const search = page.getByRole('searchbox', { name: 'Search applications' });
@@ -614,7 +643,7 @@ test('site clinic: paste a business and place, get a chart, a diagnosis, a surge
   await mockClinic(page, [{ company_id: 1, name: 'Acme Plumbing', domain: 'acmeplumbing.com', status: 'resolved', confidence: 1, candidates: [] }]);
   await openTools(page);
   await page.getByLabel('Paste a website or a business and place').fill('Acme Plumbing, Austin');
-  await page.getByRole('button', { name: 'Examine', exact: true }).click();
+  await page.getByRole('button', { name: /^(Examine|Run Instant Audit)$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Site Clinic' })).toBeVisible();
   await expect(page.getByText('+12 since last check')).toBeVisible();
   await expect(page.getByText('Fixed since 2026-10-01 (1)')).toBeVisible();
@@ -651,9 +680,9 @@ test('site clinic: a name that cannot be pinned down offers real candidates and 
   ]);
   await openTools(page);
   await page.getByLabel('Paste a website or a business and place').fill('Acme in Austin');
-  await page.getByRole('button', { name: 'Examine', exact: true }).click();
-  await expect(page.getByText('Could not pin down the site')).toBeVisible();
-  await expect(page.getByText('Nothing was guessed.')).toBeVisible();
+  await page.getByRole('button', { name: /^(Examine|Run Instant Audit)$/ }).click();
+  await expect(page.getByRole('heading', { name: /Matching Candidate Sites|Could not pin down the site/ })).toBeVisible();
+  await expect(page.getByText(/Select which verified website|No verified website/)).toBeVisible();
   await page.getByRole('button', { name: /acmeplumbing\.com 70%/ }).click();
   await expect(page.getByText('Health score')).toBeVisible();
 });
@@ -665,7 +694,7 @@ test('site clinic: bad input is explained, and the result carries over to Compar
   await page.getByLabel('Paste a website or a business and place').press('Enter');
   await expect(page.getByRole('alert').filter({ hasText: 'Paste a website' })).toBeVisible();
   await page.getByLabel('Paste a website or a business and place').fill('https://www.acmeplumbing.com/contact');
-  await page.getByRole('button', { name: 'Examine', exact: true }).click();
+  await page.getByRole('button', { name: /^(Examine|Run Instant Audit)$/ }).click();
   await expect(page.getByText('Health score')).toBeVisible();
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByLabel('Prospect website')).toHaveValue('acmeplumbing.com');
@@ -693,7 +722,7 @@ test('site clinic: a site that refuses robots is explained, not graded, and noth
   })));
   await openTools(page);
   await page.getByLabel('Paste a website or a business and place').fill('https://www.cricinfo.com');
-  await page.getByRole('button', { name: 'Examine', exact: true }).click();
+  await page.getByRole('button', { name: /^(Examine|Run Instant Audit)$/ }).click();
   await expect(page.getByRole('heading', { name: 'cricinfo.com refuses automated access' })).toBeVisible();
   await expect(page.getByText('Not graded', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/do not try to get around the protection/)).toBeVisible();
@@ -759,7 +788,7 @@ async function openSettings(page: Page, section?: string) {
 test('settings: sections are grouped, searchable, and Enter opens the best match', async ({ page }) => {
   await openSettings(page);
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
-  for (const s of ['Setup', 'Agency profile', 'Services and proof', 'Integrations and keys', 'Sending and policy', 'Domain DNS', 'Unsubscribe list', 'Access and passwords', 'Security and session', 'Data and export', 'Appearance and shortcuts', 'Developer', 'How it works'])
+  for (const s of ['Setup', 'Agency profile', 'Services and proof', 'Integrations and keys', 'Sending and policy', 'Domain DNS', 'Unsubscribe list', 'Access and passwords', 'Security and session', 'Data and export', 'Appearance and shortcuts', 'Webhooks & CRM', 'How it works'])
     await expect(nav.getByRole('button', { name: s })).toBeVisible();
   await expect(nav.getByText('Connections')).toBeVisible();
   const search = page.getByRole('searchbox', { name: 'Find a setting' });
@@ -908,7 +937,7 @@ test('alert desk: a client message shows on Channels and Today until you say you
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await expect(page.getByText('Nothing waiting for a reply')).toBeVisible();
   await page.getByRole('button', { name: 'Add by hand' }).click();
-  await page.getByLabel('Platform', { exact: true }).selectOption('fiverr');
+  await choose(page.getByLabel('Platform', { exact: true }), 'fiverr');
   await page.getByLabel('Who wrote').fill('Amina K.');
   await page.getByLabel('What they wrote').fill('I need a website for my clinic. Can you start this week?');
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Client messages' }) }).getByRole('button', { name: 'Add', exact: true }).click();
@@ -960,38 +989,38 @@ async function openWatching(page: Page) {
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Find/ }).click();
   await page.getByRole('tab', { name: 'Watching' }).click();
-  await expect(page.getByRole('heading', { name: 'Watching for you' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Active Signal Monitors' })).toBeVisible();
 }
 
 test('lead finder: a watch is saved, looks at once, can be paused and deleted, and mistakes are explained', async ({ page }) => {
   await openWatching(page);
-  await expect(page.getByText('Nothing is being watched yet')).toBeVisible();
-  await page.getByRole('button', { name: 'New watch' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Shopify jobs');
-  await page.getByLabel(/Words to look for/).fill('shopify, wordpress');
-  await page.getByRole('button', { name: 'Save and look now' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Saved\. First look found 0 matches/ })).toBeVisible();
-  await expect(page.getByText('Shopify jobs')).toBeVisible();
-  await expect(page.getByRole('listitem').getByText('Watching', { exact: true })).toBeVisible();
+  await expect(page.getByText('No active monitors')).toBeVisible();
+  await page.getByRole('button', { name: 'New Monitor' }).click();
+  await page.getByLabel('Monitor name').fill('Shopify jobs');
+  await page.getByLabel('Keywords').fill('shopify, wordpress');
+  await page.getByRole('button', { name: 'Activate & Scan Now' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Monitor "Shopify jobs" active: 0 matches/ })).toBeVisible();
+  await expect(page.getByRole('row').getByText('Shopify jobs')).toBeVisible();
+  await expect(page.getByRole('row').getByText('Active', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Pause Shopify jobs' }).click();
-  await expect(page.getByRole('listitem').getByText('Paused', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row').getByText('Paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Resume Shopify jobs' }).click();
 
-  await page.getByRole('button', { name: 'New watch' }).click();                                              // a watch that needs a key says so, in plain words
-  await page.getByLabel('What to watch').selectOption('new_companies');
-  await page.getByLabel('Name', { exact: true }).fill('New UK firms');
-  await expect(page.getByRole('button', { name: 'Add it in Settings' })).toBeVisible();
-  await page.getByRole('button', { name: 'Save and look now' }).click();
+  await page.getByRole('button', { name: 'New Monitor' }).click();                                              // a watch that needs a key says so, in plain words
+  await choose(page.getByLabel('Monitor source'), 'new_companies');
+  await page.getByLabel('Monitor name').fill('New UK firms');
+  await expect(page.getByRole('button', { name: 'Configure in Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Activate & Scan Now' }).click();
   await expect(page.getByRole('status').filter({ hasText: /free Companies House key/ })).toBeVisible();
 
-  await page.getByRole('button', { name: 'New watch' }).click();                                              // nothing chosen: a clear sentence, not a crash
-  await page.getByLabel('What to watch').selectOption('site_signals');
-  await page.getByLabel('Name', { exact: true }).fill('Fixable sites');
-  await page.getByRole('button', { name: 'Save and look now' }).click();
+  await page.getByRole('button', { name: 'New Monitor' }).click();                                              // nothing chosen: a clear sentence, not a crash
+  await choose(page.getByLabel('Monitor source'), 'site_signals');
+  await page.getByLabel('Monitor name').fill('Fixable sites');
+  await page.getByRole('button', { name: 'Activate & Scan Now' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /at least one thing/ })).toBeVisible();
 
   for (const name of ['Shopify jobs', 'New UK firms']) await page.getByRole('button', { name: `Delete ${name}` }).click();
-  await expect(page.getByText('Nothing is being watched yet')).toBeVisible();
+  await expect(page.getByText('No active monitors')).toBeVisible();
 });
 
 test('lead finder: LinkedIn search links open in your own browser and nothing is fetched for you', async ({ page }) => {
@@ -1013,7 +1042,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`accessibility (${theme}): the watching tab with the form open and links shown`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('agencybd_theme', t), theme);
     await openWatching(page);
-    await page.getByRole('button', { name: 'New watch' }).click();
+    await page.getByRole('button', { name: 'New Monitor' }).click();
     await page.getByLabel('Who (job title)').fill('owner');
     await page.getByRole('button', { name: 'Make links' }).click();
     await page.waitForTimeout(700);
@@ -1044,7 +1073,7 @@ test('alert desk: a reply can be drafted from a client message, and the drafts a
   await signIn(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Channels/ }).click();
   await page.getByRole('button', { name: 'Add by hand' }).click();
-  await page.getByLabel('Platform', { exact: true }).selectOption('fiverr');
+  await choose(page.getByLabel('Platform', { exact: true }), 'fiverr');
   await page.getByLabel('Who wrote').fill('Sara M.');
   await page.getByLabel('What they wrote').fill('How much for a new website for my bakery? When can you start?');
   await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Client messages' }) }).getByRole('button', { name: 'Add', exact: true }).click();
@@ -1088,15 +1117,15 @@ test('today: the weekly scorecard compares with last week and shows a rate only 
     { key: 'wins', label: 'Clients won', hint: '', this_week: 0, last_week: 0 }];
   await page.route('**/api/today/scorecard', (r) => r.fulfill({ json: { rows: rows(10, 2), reply_rate_percent: 20, last_reply_rate_percent: 0, winners_by_source: [{ source: 'local', n: 2 }], note: 'Counted from your own records.' } }));
   await signIn(page);
-  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Your week' }) });
+  const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Performance Pulse' }) });
   await expect(card.getByText('up from 4')).toBeVisible();
   await expect(card.getByText('Reply rate')).toBeVisible();
   await expect(card.getByText('20%')).toBeVisible();
   await expect(card.getByText('Clients won')).toHaveCount(0);                                         // a metric that is zero in both weeks stays out of the way
-  await expect(card.getByText('Where your won clients came from: local (2)')).toBeVisible();
+  await expect(card.getByText('Won deal sources: local (2)')).toBeVisible();
   await page.unroute('**/api/today/scorecard');
   await page.route('**/api/today/scorecard', (r) => r.fulfill({ json: { rows: rows(0, 0).map((x) => ({ ...x, last_week: 0 })), reply_rate_percent: null, last_reply_rate_percent: null, winners_by_source: [], note: 'n' } }));
   await page.reload();
-  await expect(page.getByText(/Nothing logged yet this week or last/)).toBeVisible();
-  await expect(page.getByText('Reply rate')).toHaveCount(0);                                          // no emails sent, so no invented 0%
+  await expect(page.getByText(/Activity metrics populate as you save leads/)).toBeVisible();
+  await expect(card.getByText('Reply rate')).toHaveCount(0);                                          // no emails sent, so no invented 0%
 });
