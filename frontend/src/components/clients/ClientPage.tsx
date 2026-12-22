@@ -160,7 +160,7 @@ export const ClientPage: FC<{
               : !d.audit ? <p className="text-xs text-slate-400">Not audited yet. The audit reads the public site (headers, TLS, SEO, accessibility, email DNS, visible software versions) and never tests anything intrusively.</p>
               : d.audit.status === 'blocked' ? (
                 <div className="space-y-2">
-                  <p className="text-xs text-amber-300">This site answered but refuses automated access or presents an anti-bot challenge. Launch the Sovereign Scraper to clear barriers and inspect.</p>
+                  <p className="text-xs text-amber-300">This site answered but refuses automated access or presents an anti-bot challenge. Open the page scraper to clear barriers and inspect.</p>
                   <Button
                     small
                     variant="secondary"

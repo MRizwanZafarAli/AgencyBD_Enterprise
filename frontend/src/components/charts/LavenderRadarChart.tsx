@@ -53,7 +53,7 @@ export const LavenderRadarChart: FC<LavenderRadarProps> = ({
     <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-xs font-semibold text-white">Lavender 5-Axis Email Deliverability Radar</span>
+          <span className="text-xs font-semibold text-white">Email copy check, five measures</span>
           <p className="text-[11px] text-slate-400">Heuristic audit based on 100M+ high-converting outbound emails</p>
         </div>
         <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs font-mono font-bold">

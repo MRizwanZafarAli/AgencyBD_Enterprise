@@ -71,7 +71,7 @@ interface ToolsOverview {
 }
 
 const TOOLS: Tool[] = [
-  { id: 'swarm', label: 'Autonomous Agent Swarm', desc: 'Real-time telemetry, lifecycle event bus, and controls for the 8 BD agents.', idea: 'Toggle autonomous lead waterfall and inspect live events.', keywords: 'swarm agent autonomous telemetry hook waterfall skills', group: 'Autonomous Systems', icon: Cpu },
+  { id: 'swarm', label: 'Agent pipeline', desc: 'Real-time telemetry, lifecycle event bus, and controls for the 8 BD agents.', idea: 'Turn the lead pipeline on or off and inspect live events.', keywords: 'swarm agent autonomous telemetry hook waterfall skills', group: 'Autonomous Systems', icon: Cpu },
   { id: 'autopilot', label: 'Autopilot Prospector', desc: 'Launch autonomous sourcing runs across engineering hiring, local businesses, or SEC filings.', idea: 'Queue automated sourcing runs and review outcomes.', keywords: 'autopilot sourcing discovery sec hiring pipeline', group: 'Autonomous Systems', icon: Sparkles },
   { id: 'doctor', label: 'Site Clinic', desc: 'Paste a website, or a business and its place. Triage, examine, diagnose, then a surgery plan you tick off.', idea: 'Re-examine after a fix to see the score move.', keywords: 'website doctor audit surgery seo security speed accessibility scan', group: 'Research a prospect', icon: Stethoscope },
   { id: 'compare', label: 'Compare two sites', desc: 'Same checks on a prospect and a competitor; measured differences only.', idea: 'Open with the competitor gap as your hook.', keywords: 'competitor versus head to head', group: 'Research a prospect', icon: GitCompare },

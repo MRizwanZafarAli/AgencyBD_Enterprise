@@ -63,7 +63,7 @@ export const CopyCoach: FC<CopyCoachProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2">
-            <span>Lavender Copy Coach & Spam Filter</span>
+            <span>Copy coach and spam filter</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-purple-500/10 text-purple-400 border border-purple-500/20">
               LAVENDER.AI REPLACEMENT
             </span>

@@ -237,12 +237,12 @@ export const AgentSwarmMissionControl: FC = () => {
             {telemetry?.swarm_active ? (
               <>
                 <Pause className="w-4 h-4 fill-current" />
-                Pause Autonomous Swarm
+                Pause agents
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                Activate Autonomous Swarm
+                Start agents
               </>
             )}
           </Button>
@@ -254,7 +254,7 @@ export const AgentSwarmMissionControl: FC = () => {
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <Activity className="w-4 h-4 text-amber-400" />
-            Active Micro-Agent Swarm Roster ({telemetry?.agents?.length || 8})
+            Agents ({telemetry?.agents?.length || 8})
           </h3>
           <span className="text-xs text-slate-400 font-mono">
             EventBus Pub/Sub: <span className="text-emerald-400">Connected</span>

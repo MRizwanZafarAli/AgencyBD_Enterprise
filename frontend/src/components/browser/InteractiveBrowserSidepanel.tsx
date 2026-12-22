@@ -82,7 +82,7 @@ const MODE_CONFIG: Record<ScraperMode, { label: string; badge: string; color: st
     label: 'Universal Scraper',
     badge: '⚡ UNIVERSAL SCRAPER',
     color: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-    desc: 'Sovereign Chromium engine · Crawl4AI Fit-Markdown · Human-in-the-Loop bridge',
+    desc: 'A built-in browser with you in control',
   },
   client_audit: {
     label: 'Client Technical Audit',
