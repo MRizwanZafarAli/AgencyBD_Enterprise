@@ -135,6 +135,10 @@ class InteractiveBrowserSession:
         if not chrome_binary:
             return {"status": "unavailable", "message": "Chrome binary not found on host system"}
 
+        # Automated runs and servers without a screen must not open windows.
+        if os.getenv("AGENCYBD_DISABLE_HEADED_BROWSER") == "1":
+            return {"status": "unavailable", "message": "Opening a browser window is switched off on this server."}
+
         # Open non-headless window
         user_data_dir = self.storage_dir / "user_profile"
         user_data_dir.mkdir(parents=True, exist_ok=True)

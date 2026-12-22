@@ -94,3 +94,24 @@ def admin_headers(make_key):
 @pytest.fixture
 def growth_headers(make_key):
     return make_key("growth_lead")
+
+
+@pytest.fixture(autouse=True)
+def no_real_browser_windows(monkeypatch, request):
+    """A test run must never open a window on the developer's screen. Headless Chrome is still allowed."""
+    import subprocess
+
+    real = subprocess.Popen
+
+    class NoHeadedChrome(real):
+        def __init__(self, args, *a, **kw):
+            parts = [str(x) for x in args] if isinstance(args, (list, tuple)) else [str(args)]
+            if any(p.startswith("--user-data-dir") for p in parts) and not any(p.startswith("--headless") for p in parts):
+                blocked = os.environ.get("AGENCYBD_BLOCKED_WINDOWS_LOG")
+                if blocked:
+                    with open(blocked, "a") as log:
+                        log.write(request.node.nodeid + "\n")
+                raise OSError("Tests may not open a real browser window. Mock the launch instead.")
+            super().__init__(args, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "Popen", NoHeadedChrome)

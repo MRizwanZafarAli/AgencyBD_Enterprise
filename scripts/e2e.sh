@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 TMP="$(mktemp -d)"
 trap 'kill ${API_PID:-0} 2>/dev/null || true; rm -rf "$TMP"' EXIT
 export DB_PATH="$TMP/e2e.db" AGENCYBD_SKIP_DOTENV=1 AGENCYBD_ENV=test
+# Browser tests must never open real windows on your screen.
+export AGENCYBD_DISABLE_HEADED_BROWSER=1
 (cd frontend && npm run build >/dev/null)
 python3 scripts/set_passwords.py --generate --out "$TMP/passwords.json" >/dev/null
 PASSWORDS=$(cat "$TMP/passwords.json")
