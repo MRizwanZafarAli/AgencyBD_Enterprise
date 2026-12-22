@@ -67,10 +67,10 @@ export async function loadTiers(): Promise<{ tiers: Tier[]; any_set: boolean } |
 }
 
 /** Signs in with a tier and its password. Resolves to the identity, or throws a message a person can act on. */
-export async function login(role: string, password: string): Promise<Me> {
+export async function login(role: string, password: string, account?: { username: string; code: string }): Promise<Me> {
   let res: Response;
   try {
-    res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, password }) });
+    res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, password, ...account }) });
   } catch {
     throw new Error('Could not reach the server. Is the backend running?');
   }

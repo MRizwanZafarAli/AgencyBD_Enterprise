@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { BellRing, BookOpen, Building2, Database, Globe, KeyRound, ListChecks, Mail, Palette, ShieldCheck, Users, BadgeCheck, MailX, Zap } from 'lucide-react';
+import { BellRing, BookOpen, Building2, Database, Globe, KeyRound, ListChecks, Mail, Palette, ShieldCheck, Users, UserCog, BadgeCheck, MailX, Zap } from 'lucide-react';
 
 export interface SettingsSection { id: string; label: string; group: string; hint: string; keywords: string; icon: LucideIcon }
 
@@ -15,6 +15,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'dns', label: 'Domain DNS', group: 'Connections', hint: 'SPF, DKIM, DMARC', keywords: 'spf dkim dmarc domain deliverability records', icon: Globe },
   { id: 'unsub', label: 'Unsubscribe list', group: 'Connections', hint: 'People you must not email', keywords: 'suppression opt out gdpr compliance can-spam block list', icon: MailX },
   { id: 'team', label: 'Access and passwords', group: 'Access and data', hint: 'Roles and tier passwords', keywords: 'users roles permissions rbac password passwords sign in login tier admin team members', icon: Users },
+  { id: 'accounts', label: 'People and accounts', group: 'Access and data', hint: 'Named sign-ins, second step, results', keywords: 'user account accounts team member second step two factor 2fa totp authenticator owner results per person', icon: UserCog },
   { id: 'security', label: 'Security and session', group: 'Access and data', hint: 'Who you are signed in as', keywords: 'session sign out permissions role password key hygiene kill switch stop sending', icon: ShieldCheck },
   { id: 'data', label: 'Data and export', group: 'Access and data', hint: 'Your records, CSV, backups', keywords: 'export csv download backup restore gdpr data portability records database', icon: Database },
   { id: 'prefs', label: 'Appearance and shortcuts', group: 'Preferences', hint: 'Light or dark, keyboard', keywords: 'theme dark light mode teal colour keyboard shortcuts motion transparency', icon: Palette },

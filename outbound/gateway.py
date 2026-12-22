@@ -115,6 +115,8 @@ def deliver(
             " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (org_id, mailbox["id"], lead_id, recipient, event, result.provider_message_id, payload),
         )
+        if result.success and lead_id and str(user_id).startswith("user:"):    # first person to write to a client becomes its owner
+            db.execute("UPDATE leads SET owner_user_id = ? WHERE id = ? AND org_id = ? AND owner_user_id IS NULL", (int(user_id[5:]), lead_id, org_id))
         db.commit()
 
     if not result.success:

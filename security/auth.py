@@ -200,7 +200,12 @@ def get_current_principal(
         if role not in ROLE_PERMISSIONS:
             raise HTTPException(status_code=401, detail="Invalid JWT token", headers=_AUTH_HEADERS)
         org = payload.get("org_id") or DEFAULT_ORG_ID
-        if not _session_is_current(org, role, float(payload["iat"])):
+        subject = str(payload["sub"])
+        if subject.startswith("user:"):
+            from security import accounts
+            if not accounts.session_is_current(org, subject, role, float(payload["iat"])):
+                raise HTTPException(status_code=401, detail="This session ended because the account changed. Sign in again.", headers=_AUTH_HEADERS)
+        elif not _session_is_current(org, role, float(payload["iat"])):
             raise HTTPException(status_code=401, detail="This session ended because the password was changed. Sign in again.", headers=_AUTH_HEADERS)
         principal = Principal(
             user_id=str(payload["sub"]),

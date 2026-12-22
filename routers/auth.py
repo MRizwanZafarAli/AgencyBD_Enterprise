@@ -7,15 +7,17 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from security import passwords
+from security import accounts, passwords
 from security.auth import JWT_EXPIRATION_HOURS, ROLE_PERMISSIONS, Principal, SecurityService, get_current_principal
 
 router = APIRouter(prefix="/api/auth", tags=["Sign-in"])
 
 
 class LoginBody(BaseModel):
-    role: str = Field(..., max_length=32)
+    role: str = Field("", max_length=32)
     password: str = Field(..., max_length=passwords.MAX_LENGTH + 64)
+    username: str = Field("", max_length=32)          # set for a named account; then the role comes from the account
+    code: str = Field("", max_length=12)              # second sign-in step
 
 
 class PasswordBody(BaseModel):
@@ -48,9 +50,11 @@ def login(body: LoginBody, request: Request) -> Dict[str, Any]:
     wait = passwords.retry_after(ip)
     if wait:
         raise HTTPException(status_code=429, detail=f"Too many wrong passwords. Try again in {max(1, wait // 60 + (1 if wait % 60 else 0))} minute(s).", headers={"Retry-After": str(wait)})
+    if body.username:
+        return _account_login(body, ip)
     if not any(t["is_set"] for t in passwords.status()):
         raise HTTPException(status_code=503, detail="No passwords are set yet. On the server, run: python scripts/set_passwords.py")
-    ok = passwords.verify(body.role, body.password)
+    ok = accounts.tier_sign_in_enabled(passwords.org_id()) and passwords.verify(body.role, body.password)
     passwords.record(ip, body.role, ok)
     if not ok:
         raise HTTPException(status_code=401, detail="That tier and password do not match.")
@@ -58,6 +62,21 @@ def login(body: LoginBody, request: Request) -> Dict[str, Any]:
     token = SecurityService.create_jwt_token(user_id=body.role, org_id=org, role=body.role, expires_delta=timedelta(hours=JWT_EXPIRATION_HOURS))
     return {"token": token, "expires_in": JWT_EXPIRATION_HOURS * 3600,
             "me": {"user_id": body.role, "org_id": org, "role": body.role, "permissions": ROLE_PERMISSIONS[body.role], "auth_method": "jwt"}}
+
+
+def _account_login(body: LoginBody, ip: str) -> Dict[str, Any]:
+    org = passwords.org_id()
+    result = accounts.authenticate(org, body.username, body.password, body.code)
+    if result == "need_code":
+        raise HTTPException(status_code=401, detail="Enter the 6-digit code from your authenticator app.", headers={"X-Second-Step": "required"})
+    passwords.record(ip, "account", result != "no")
+    if result == "no":
+        raise HTTPException(status_code=401, detail="Those sign-in details do not match.")
+    row = accounts.get(org, int(result[3:]))
+    subject = f"{accounts.PREFIX}{row['id']}"
+    token = SecurityService.create_jwt_token(user_id=subject, org_id=org, role=row["role"], expires_delta=timedelta(hours=JWT_EXPIRATION_HOURS))
+    return {"token": token, "expires_in": JWT_EXPIRATION_HOURS * 3600,
+            "me": {"user_id": subject, "org_id": org, "role": row["role"], "permissions": ROLE_PERMISSIONS[row["role"]], "auth_method": "jwt"}}
 
 
 @router.get("/passwords")

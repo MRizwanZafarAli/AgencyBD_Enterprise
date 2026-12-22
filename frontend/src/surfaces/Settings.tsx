@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AccountsPanel } from '../components/settings/AccountsPanel';
 import type { FC } from 'react';
 import { Badge, Button, PageHeader, SearchInput } from '../components/ui';
 import { SetupWizard } from '../components/settings/SetupWizard';
@@ -68,6 +69,7 @@ export const Settings: FC<{ me: Me; section: string; setSection: (s: string) => 
           {section === 'dns' && <DnsStudio />}
           {section === 'unsub' && <CanSpamVault />}
           {section === 'team' && <EnterpriseRbac selectedTenant={me.org_id} />}
+          {section === 'accounts' && <AccountsPanel />}
           {section === 'security' && <SecurityPanel me={me} onSignOut={onSignOut} />}
           {section === 'data' && <DataPanel />}
           {section === 'prefs' && <Preferences />}

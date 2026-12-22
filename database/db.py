@@ -1155,6 +1155,26 @@ def init_db():
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
     """)
     cursor.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        org_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        display_name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        iterations INTEGER NOT NULL,
+        password_changed_at REAL NOT NULL,
+        totp_secret_enc TEXT,
+        totp_enabled INTEGER NOT NULL DEFAULT 0,
+        totp_last_step INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        last_sign_in_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (org_id, username)
+    )""")
+    cursor.execute("CREATE TABLE IF NOT EXISTS auth_settings (org_id TEXT PRIMARY KEY, tier_login INTEGER NOT NULL DEFAULT 1)")
+    cursor.execute("""
     CREATE TABLE IF NOT EXISTS invoices (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         org_id TEXT NOT NULL,
@@ -1197,6 +1217,7 @@ def init_db():
         "ALTER TABLE meeting_bookings ADD COLUMN title TEXT DEFAULT ''",
         "ALTER TABLE meeting_bookings ADD COLUMN attendee_email TEXT",
         "ALTER TABLE meeting_bookings ADD COLUMN source TEXT DEFAULT 'manual'",
+        "ALTER TABLE leads ADD COLUMN owner_user_id INTEGER",
         "ALTER TABLE mailboxes ADD COLUMN read_replies INTEGER DEFAULT 0",
         "ALTER TABLE mailboxes ADD COLUMN imap_host TEXT DEFAULT ''",
         "ALTER TABLE mailboxes ADD COLUMN reply_last_uid INTEGER",

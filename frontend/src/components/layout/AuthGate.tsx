@@ -22,6 +22,9 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
   const [anySet, setAnySet] = useState(true);
   const [role, setRole] = useState('growth_lead');
   const [password, setPassword] = useState('');
+  const [own, setOwn] = useState(false);
+  const [username, setUsername] = useState('');
+  const [code, setCode] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
     setBusy(true);
     setError('');
     try {
-      const me = await login(role, password);
+      const me = await login(role, password, own ? { username, code } : undefined);
       setPassword('');
       onAuthenticated(me);
     } catch (err) {
@@ -75,6 +78,12 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
           </div>
           {notice && <div className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">{notice}</div>}
           {!anySet && <div role="alert" className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-2xl p-3">No passwords are set yet. On the server, run <code className="font-mono">python scripts/set_passwords.py</code>, then reload this page.</div>}
+          {own ? (
+            <label className="block space-y-2">
+              <span className="text-xs font-medium text-slate-400">Username</span>
+              <input className="w-full rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 text-sm focus:outline-none focus:border-indigo-500" aria-label="Username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+            </label>
+          ) : (
           <label className="block space-y-2">
             <span className="text-xs font-medium text-slate-400">Tier</span>
             <Select
@@ -85,6 +94,7 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
               className="!rounded-2xl !px-4 !py-3"
             />
           </label>
+          )}
           <label className="block space-y-2">
             <span className="text-xs font-medium text-slate-400 flex items-center space-x-1"><LockKeyhole className="h-3 w-3" /><span>Password</span></span>
             <div className="relative">
@@ -94,7 +104,7 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
                 spellCheck={false}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Your tier's password"
+                placeholder={own ? 'Your password' : "Your tier's password"}
                 className="w-full rounded-2xl bg-slate-900 border border-slate-800 pl-4 pr-12 py-3 text-sm focus:outline-none focus:border-indigo-500"
               />
               <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
@@ -103,13 +113,22 @@ export const AuthGate: FC<AuthGateProps> = ({ onAuthenticated, notice }) => {
               </button>
             </div>
           </label>
+          {own && (
+            <label className="block space-y-2">
+              <span className="text-xs font-medium text-slate-400">Authenticator code (if you turned it on)</span>
+              <input className="w-full rounded-2xl bg-slate-900 border border-slate-800 px-4 py-3 text-sm focus:outline-none focus:border-indigo-500" aria-label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+            </label>
+          )}
           {error && <div className="text-xs text-rose-300" role="alert">{error}</div>}
           <button
             type="submit"
-            disabled={busy || !anySet || password.length < 1}
+            disabled={busy || (!own && !anySet) || password.length < 1 || (own && !username.trim())}
             className="w-full rounded-full bg-indigo-600 disabled:opacity-40 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2"
           >
             {busy ? 'Checking…' : <>Sign in<ArrowRight className="h-4 w-4" /></>}
+          </button>
+          <button type="button" className="w-full text-xs text-indigo-300 hover:underline" onClick={() => { setOwn((v) => !v); setError(''); }}>
+            {own ? 'Use a shared tier password instead' : 'Sign in with my own account'}
           </button>
 
           <p className="text-[11px] text-slate-500">
