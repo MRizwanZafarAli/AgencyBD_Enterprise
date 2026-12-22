@@ -6,6 +6,9 @@ import { SdrDashboard } from '../components/dashboards/SdrDashboard';
 import { GrowthLeadDashboard } from '../components/dashboards/GrowthLeadDashboard';
 import { AdminDashboard } from '../components/dashboards/AdminDashboard';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
+import { TodayOverview } from '../components/today/TodayOverview';
+import { Scorecard } from '../components/today/Scorecard';
+import { FollowupsPanel } from '../components/clients/FollowupsPanel';
 
 export const Today: FC<{
   onOpenClient: (leadId: number) => void;
@@ -49,10 +52,18 @@ export const Today: FC<{
     );
   }
 
-  // Each role's dashboard is completely differentiated and purpose-built for its workflow
+  // Every tier sees "what matters now" first (client messages waiting, clients to chase, approvals), then its
+  // own dashboard, then the weekly scorecard and the follow-ups that are due.
   return (
     <div className="space-y-6">
+      <ErrorBoundary fallbackTitle="Focus list error">
+        <TodayOverview focusOnly onGo={(surface, opts) => { if (opts?.leadId) onOpenClient(opts.leadId); else if (opts?.section) onSettings(opts.section); else onGo(surface); }} />
+      </ErrorBoundary>
       {dashboard}
+      <ErrorBoundary fallbackTitle="Scorecard error">
+        <Scorecard />
+      </ErrorBoundary>
+      {role !== 'sdr_rep' && <FollowupsPanel onOpenClient={onOpenClient} />}
     </div>
   );
 };

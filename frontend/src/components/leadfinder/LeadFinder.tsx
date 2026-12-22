@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Pager, Select, field } from '../ui';
 import { ErrorBanner } from '../shared/ErrorBanner';
+import { ManualSearch } from './ManualSearch';
 import { send, useApi } from '../../lib/hooks';
 
 interface Search {
@@ -389,7 +390,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
                   className={field}
                   required
                   maxLength={80}
-                  value={f.name}
+                  aria-label="Monitor name" value={f.name}
                   onChange={(e) => setF({ ...f, name: e.target.value })}
                   placeholder="e.g. Shopify Redesign & Migration Signals"
                 />
@@ -408,7 +409,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
             {f.source === 'hiring' && (
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Keywords (comma-separated)</label>
-                <input className={field} required value={f.keywords} onChange={(e) => setF({ ...f, keywords: e.target.value })} placeholder="shopify, react, wordpress" />
+                <input className={field} required aria-label="Keywords" value={f.keywords} onChange={(e) => setF({ ...f, keywords: e.target.value })} placeholder="shopify, react, wordpress" />
               </div>
             )}
 
@@ -419,7 +420,7 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
                 </label>
                 <input
                   className={field}
-                  value={f.q}
+                  aria-label="Query or topic" value={f.q}
                   onChange={(e) => setF({ ...f, q: e.target.value })}
                   placeholder={f.source === 'tender_cpv' ? '72200000 or NHS' : '("shopify" OR "webflow") AND ("agency" OR "redesign")'}
                 />
@@ -430,15 +431,15 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
               <div className="grid gap-2 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">Registered in last (days)</label>
-                  <input className={field} type="number" min={1} max={30} value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} />
+                  <input className={field} type="number" min={1} max={30} aria-label="Registered in last (days)" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} />
                 </div>
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">City / Region (optional)</label>
-                  <input className={field} value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="London" />
+                  <input className={field} aria-label="City or region" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="London" />
                 </div>
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">SIC / NACE codes (optional)</label>
-                  <input className={field} value={f.sic} onChange={(e) => setF({ ...f, sic: e.target.value })} placeholder="6201, 4791" />
+                  <input className={field} aria-label="SIC or NACE codes" value={f.sic} onChange={(e) => setF({ ...f, sic: e.target.value })} placeholder="6201, 4791" />
                 </div>
               </div>
             )}
@@ -814,6 +815,8 @@ export const LeadFinder: FC<{ onOpenClient: (leadId: number) => void; onAddKey: 
           </div>
         </div>
       )}
+
+      <ManualSearch />
     </div>
   );
 };

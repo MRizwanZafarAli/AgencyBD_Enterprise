@@ -153,6 +153,14 @@ export const Channels: FC<{
       />
       <ClientMessages onOpenAlerts={onOpenAlerts} />
       <ErrorBanner message={catalog.error || overview.error} />
+          {catalog.data && (
+      <QuickLog
+        key={quick ? `${quick.n}:${quick.text}` : 'empty'}
+        catalog={catalog.data}
+        onSaved={(p) => { setActive(p); setVersion((v) => v + 1); overview.reload(); }}
+        seed={quick}
+      />
+          )}
 
       {/* Live Urgent Inquiries Bar (Zero-Ban-Risk Email Ingestion + Wake-Up Engine) */}
       {(urgentEvents.data?.events?.length ?? 0) > 0 && (
@@ -294,9 +302,11 @@ export const Channels: FC<{
       {catalog.loading && !catalog.data ? (
         <Skeletons rows={2} />
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <div role="tablist" aria-label="Channels" className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-900/70 border border-slate-800">
           <button
             type="button"
+            role="tab"
+            aria-selected={active === 'all'}
             onClick={() => setActive('all')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
               active === 'all' ? 'bg-emerald-600 text-white shadow' : 'text-slate-300 hover:bg-slate-800'
@@ -311,7 +321,7 @@ export const Channels: FC<{
             const catPlatforms = visiblePlatforms.filter((p) => p.category === cat);
             if (!catPlatforms.length) return null;
             return (
-              <div key={cat} className="flex items-center gap-1 pl-2 border-l border-slate-800">
+              <div key={cat} role="presentation" className="flex items-center gap-1 pl-2 border-l border-slate-800">
                 {catPlatforms.map((p) => {
                   const att = attention(p.id);
                   const isActive = active === p.id;
@@ -319,6 +329,8 @@ export const Channels: FC<{
                     <button
                       key={p.id}
                       type="button"
+                      role="tab"
+                      aria-selected={isActive}
                       onClick={() => setActive(p.id)}
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition ${
                         isActive ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:bg-slate-800'
@@ -420,14 +432,6 @@ export const Channels: FC<{
             </div>
           </Card>
 
-          {catalog.data && (
-            <QuickLog
-              key={quick ? `${quick.n}:${quick.text}` : 'empty'}
-              catalog={catalog.data}
-              onSaved={(p) => { setActive(p); setVersion((v) => v + 1); overview.reload(); }}
-              seed={quick}
-            />
-          )}
         </div>
       )}
 

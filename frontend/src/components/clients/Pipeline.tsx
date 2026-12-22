@@ -420,15 +420,15 @@ export const PipelineBoard: FC<{
             <form onSubmit={add} className="space-y-3">
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Company *</label>
-                <input className={field} required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Acme Dental" />
+                <input className={field} aria-label="Company" required value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Acme Dental" />
               </div>
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Website *</label>
-                <input className={field} required value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="acmedental.com" />
+                <input className={field} aria-label="Website" required value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="acmedental.com" />
               </div>
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Deal Value ($)</label>
-                <input className={field} type="number" min={0} value={form.deal_value} onChange={(e) => setForm({ ...form, deal_value: e.target.value })} placeholder="5000" />
+                <input className={field} aria-label="Deal value in dollars" type="number" min={0} value={form.deal_value} onChange={(e) => setForm({ ...form, deal_value: e.target.value })} placeholder="5000" />
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
                 <Button variant="ghost" type="button" onClick={() => setAdding(false)}>Cancel</Button>

@@ -217,7 +217,7 @@ export const Pipeline: FC<{
               </button>
             );
           })}
-          <SearchInput className="w-48 ml-auto" label="Search…" value={find} onChange={setFind} />
+          <SearchInput className="w-48 ml-auto" label="Search applications" placeholder="Search…" value={find} onChange={setFind} />
           <Button small onClick={exportCsv}><Download className="h-3.5 w-3.5" />CSV</Button>
         </div>)}
       {items.length === 0 ? <EmptyState title="Nothing logged yet" hint="Add each application after you send it." /> : shown.length === 0 ? <p className="text-xs text-slate-500 py-3">Nothing matches.</p> : view === 'board' ? (

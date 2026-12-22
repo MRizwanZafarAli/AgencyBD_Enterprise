@@ -253,7 +253,7 @@ export const WakeUpEnginePanel: FC = () => {
             <Badge tone="info"><ShieldCheck className="h-3 w-3 mr-1 inline" /> Inline I&apos;m On It Button</Badge>
             <div className="flex flex-wrap gap-1.5 pt-1">
               <Button small variant="primary" onClick={() => saveProvider('telegram')} disabled={saving}>Save</Button>
-              <Button small variant="secondary" onClick={() => runTest('telegram')}><Send className="h-3 w-3" /> Test Telegram</Button>
+              <Button small variant="secondary" onClick={() => runTest('telegram')}><Send className="h-3 w-3" /> Test wake-up Telegram</Button>
             </div>
           </div>
         </div>
