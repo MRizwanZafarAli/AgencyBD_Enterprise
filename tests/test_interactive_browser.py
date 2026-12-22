@@ -51,7 +51,8 @@ def test_interactive_browser_navigate_is_a_viewer(tmp_path):
         assert not hasattr(session, "dispatch_human_touch_action")  # the viewer never pretends to click or type
 
 
-def test_interactive_browser_headed_window_launch(tmp_path):
+def test_interactive_browser_headed_window_launch(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGENCYBD_DISABLE_HEADED_BROWSER", raising=False)    # the launch below is mocked
     session = InteractiveBrowserSession(session_id="test_sess_04", storage_dir=str(tmp_path))
     session.current_url = "https://example.com"
 
