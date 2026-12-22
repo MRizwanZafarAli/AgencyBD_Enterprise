@@ -3,23 +3,29 @@ Interactive Web Proposals, E-Signature & Smart Links Telemetry Router.
 Also exposes Account IQ executive briefs for ClientPage.
 """
 
+import hashlib
 import html
 import json
+import logging
 import uuid
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from core.hooks import event_bus
 from database.db import get_db
+from database.models import LeadRepository
 from intel.account_iq import build_account_iq
 from security.auth import Principal, require_permission
 
 router = APIRouter(tags=["Proposals, Smart Links & Account IQ"])
 
 HOOK_PROPOSAL_ACCEPTED = "on_proposal_accepted"
+# A quoted price is an offer for a limited time.
+VALID_DAYS = 30
+logger = logging.getLogger("AgencyBD.proposals")
 
 
 class CreateProposalRequest(BaseModel):
@@ -31,9 +37,26 @@ class CreateProposalRequest(BaseModel):
     currency: str = "USD"
     booking_link: str = ""
 
+    @field_validator("booking_link")
+    @classmethod
+    def _web_link_only(cls, value: str) -> str:
+        value = value.strip()
+        if value and not value.lower().startswith(("https://", "http://")):
+            raise ValueError("The booking link must start with https:// or http://")
+        return value
 
-class AcceptProposalRequest(BaseModel):
-    signed_by: str = Field(..., min_length=2, max_length=120)
+
+def _expired(conn, proposal_id: int) -> bool:
+    return bool(conn.execute(
+        "SELECT datetime('now') > datetime(created_at, ?) FROM interactive_proposals WHERE id = ?",
+        (f"+{VALID_DAYS} days", proposal_id),
+    ).fetchone()[0])
+
+
+def _terms_hash(prop: Dict[str, Any]) -> str:
+    """Fingerprint of exactly what the signer agreed to."""
+    terms = {k: prop.get(k) for k in ("title", "summary", "scope_json", "price_amount", "currency")}
+    return hashlib.sha256(json.dumps(terms, sort_keys=True).encode()).hexdigest()
 
 
 @router.get("/api/clients/{lead_id}/account-iq")
@@ -122,6 +145,7 @@ def view_public_proposal(token: str, request: Request):
         )
         if prop["status"] == "sent":
             conn.execute("UPDATE interactive_proposals SET status = 'viewed' WHERE id = ?", (prop["id"],))
+        expired = _expired(conn, prop["id"])
         conn.commit()
 
     scope_items = []
@@ -141,6 +165,8 @@ def view_public_proposal(token: str, request: Request):
     signed_badge = (
         f"<div class='accepted'>Accepted &amp; Signed by {html.escape(prop['signed_by'] or '')} ({html.escape(str(prop['signed_at'] or ''))})</div>"
         if prop["status"] == "accepted"
+        else "<div class='accepted'>This proposal has expired. Please ask for an updated one.</div>"
+        if expired
         else f"""
         <form method="post" action="/p/{html.escape(token)}/accept" class="sign-box">
           <input type="text" name="signed_by" required placeholder="Your Full Name &amp; Title" />
@@ -182,23 +208,32 @@ async def accept_public_proposal(token: str, request: Request):
     if len(signed_by) < 2:
         return HTMLResponse("<h3>Please enter your full name to sign.</h3>", status_code=422)
 
+    if len(signed_by) > 120:
+        return HTMLResponse("<h3>That name is too long.</h3>", status_code=422)
+
     with get_db() as conn:
         row = conn.execute("SELECT * FROM interactive_proposals WHERE token = ?", (token,)).fetchone()
         if not row:
             return HTMLResponse("<h3>Proposal not found.</h3>", status_code=404)
         prop = dict(row)
-        conn.execute(
-            "UPDATE interactive_proposals SET status = 'accepted', signed_by = ?, signed_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (signed_by, prop["id"]),
-        )
-        try:
-            conn.execute(
-                "UPDATE leads SET pipeline_stage = 'won' WHERE id = ? AND org_id = ?",
-                (prop["lead_id"], prop["org_id"]),
-            )
-        except Exception:
-            pass
+        if _expired(conn, prop["id"]):
+            return HTMLResponse("<h3>This proposal has expired. Please ask for an updated one.</h3>", status_code=410)
+        signed = conn.execute(
+            """
+            UPDATE interactive_proposals
+            SET status = 'accepted', signed_by = ?, signed_at = CURRENT_TIMESTAMP,
+                signed_ip = ?, signed_user_agent = ?, terms_sha256 = ?
+            WHERE id = ? AND status != 'accepted'
+            """,
+            (signed_by, request.client.host if request.client else "",
+             request.headers.get("user-agent", "")[:240], _terms_hash(prop), prop["id"]),
+        ).rowcount
         conn.commit()
+    if not signed:
+        return HTMLResponse("<h3>This proposal has already been signed.</h3>", status_code=409)
+
+    if not LeadRepository.update_deal_stage(prop["lead_id"], "won", prop["org_id"]):
+        logger.error("Proposal %s was signed but client %s was not found to mark as won", prop["id"], prop["lead_id"])
 
     try:
         event_bus.emit(
@@ -206,7 +241,7 @@ async def accept_public_proposal(token: str, request: Request):
             {"org_id": prop["org_id"], "proposal_id": prop["id"], "lead_id": prop["lead_id"], "signed_by": signed_by},
         )
     except Exception:
-        pass
+        logger.exception("Follow-up after signing proposal %s failed", prop["id"])
 
     return HTMLResponse(
         f"<html><body style='font-family:sans-serif;background:#09090b;color:#a7f3d0;padding:40px'><h2>Proposal Accepted!</h2><p>Thank you, {html.escape(signed_by)}. Your scope agreement has been recorded.</p></body></html>"

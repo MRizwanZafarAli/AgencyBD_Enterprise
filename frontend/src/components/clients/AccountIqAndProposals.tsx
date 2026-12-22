@@ -30,7 +30,8 @@ export const AccountIqAndProposals: FC<{ leadId: number; companyName: string }> 
   const [showCreate, setShowCreate] = useState(false);
   const [title, setTitle] = useState(`Technical Growth & Web Modernization — ${companyName}`);
   const [summary, setSummary] = useState('Scoped deliverables based on our technical audit findings.');
-  const [price, setPrice] = useState('3500');
+  const [price, setPrice] = useState('');
+  const [scope, setScope] = useState('');
   const [busy, setBusy] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -67,7 +68,7 @@ export const AccountIqAndProposals: FC<{ leadId: number; companyName: string }> 
           lead_id: leadId,
           title: title.trim(),
           summary: summary.trim(),
-          scope_items: ['Core Web Vitals & Security Hardening', 'SEO & Conversion Architecture Fix', 'QA & Production Rollout'],
+          scope_items: scope.split('\n').map((line) => line.trim()).filter(Boolean),
           price_amount: price ? Number(price) : null,
           currency: 'USD',
         }),
@@ -121,6 +122,7 @@ export const AccountIqAndProposals: FC<{ leadId: number; companyName: string }> 
         <form onSubmit={createProposal} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2 mb-3">
           <input className={field} required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Proposal title" />
           <input className={field} value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Executive summary" />
+          <textarea className={field} required rows={3} value={scope} onChange={(e) => setScope(e.target.value)} placeholder="Deliverables, one per line" aria-label="Deliverables, one per line" />
           <div className="flex gap-2">
             <input className={field} type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price (USD)" />
             <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Creating…' : 'Publish Smart Link'}</Button>

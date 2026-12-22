@@ -1140,6 +1140,16 @@ def init_db():
     );
     CREATE INDEX IF NOT EXISTS idx_marketplace_events_org ON marketplace_events(org_id, status, created_at DESC);
     """)
+    # E-signature evidence (added after first release)
+    for stmt in (
+        "ALTER TABLE interactive_proposals ADD COLUMN signed_ip TEXT;",
+        "ALTER TABLE interactive_proposals ADD COLUMN signed_user_agent TEXT;",
+        "ALTER TABLE interactive_proposals ADD COLUMN terms_sha256 TEXT;",
+    ):
+        try:
+            cursor.execute(stmt)
+        except Exception:
+            pass
     cursor.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS idx_opp_org_source_ext
         ON opportunities(org_id, source, external_id) WHERE external_id IS NOT NULL;
