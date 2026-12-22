@@ -29,14 +29,32 @@ def _parse_subject_body(text: str, fallback_subject: str) -> Tuple[str, str]:
     return subject or fallback_subject, body or raw
 
 
-def _validate_base_url(url: str, allow_local: bool = True) -> str:
-    clean = (url or "").strip().rstrip("/")
-    parsed = urlparse(clean)
+# Ports used by the common local model servers (Ollama, LM Studio, vLLM). Nothing else on
+# this machine may be reached through a web request.
+LOCAL_AI_PORTS = {11434, 1234, 8000}
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _endpoint(requested: Optional[str], default: str, configured: Optional[str] = None) -> Tuple[str, bool, bool]:
+    """
+    Returns (url, may_reach_this_machine, server_key_allowed).
+
+    The server's own API key and private network access belong to addresses the operator chose
+    (the provider's address or one in the server's environment), never to one a user typed.
+    """
+    typed = (requested or "").strip().rstrip("/")
+    trusted = (configured or default).strip().rstrip("/")
+    url = typed or trusted
+    if url in (trusted, default):
+        return url, urlparse(url).hostname in LOOPBACK_HOSTS or url == (configured or "").rstrip("/"), True
+    parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError("Base URL must start with http:// or https:// and include a hostname.")
-    if not allow_local and parsed.hostname in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
-        raise ValueError("Localhost base URL is only allowed for local AI providers.")
-    return clean
+    if parsed.hostname in LOOPBACK_HOSTS:
+        if parsed.port not in LOCAL_AI_PORTS:
+            raise ValueError(f"A local AI server must use one of these ports: {sorted(LOCAL_AI_PORTS)}.")
+        return url, True, False
+    return url, False, False  # public address: the fetcher refuses private networks
 
 
 def generate_email_draft(
@@ -93,7 +111,7 @@ def generate_email_draft(
 
     if chosen == "ollama":
         from net.fetcher import SafeFetcher
-        host = _validate_base_url(base_url or os.getenv("OLLAMA_HOST") or "http://localhost:11434", allow_local=True)
+        host, local, _ = _endpoint(base_url, "http://localhost:11434", os.getenv("OLLAMA_HOST"))
         mdl = (model or "llama3.1").strip()
         resp = SafeFetcher.safe_post(
             f"{host}/api/chat",
@@ -106,7 +124,7 @@ def generate_email_draft(
                 ],
             },
             timeout=45,
-            allow_local=True,
+            allow_local=local,
         )
         if resp.status_code >= 400:
             raise RuntimeError(f"Ollama HTTP {resp.status_code}: {resp.text[:200]}")
@@ -116,8 +134,8 @@ def generate_email_draft(
 
     if chosen in ("openai", "openai_compatible"):
         from net.fetcher import SafeFetcher
-        key = (api_key or os.getenv("OPENAI_API_KEY") or "").strip()
-        url = _validate_base_url(base_url or "https://api.openai.com/v1", allow_local=True)
+        url, local, server_key_ok = _endpoint(base_url, "https://api.openai.com/v1", os.getenv("OPENAI_BASE_URL"))
+        key = (api_key or (os.getenv("OPENAI_API_KEY") if server_key_ok else "") or "").strip()
         mdl = (model or ("gpt-4o-mini" if chosen == "openai" else "local-model")).strip()
         headers = {"Content-Type": "application/json"}
         if key:
@@ -136,7 +154,7 @@ def generate_email_draft(
                 ],
             },
             timeout=45,
-            allow_local=(chosen == "openai_compatible"),
+            allow_local=local and chosen == "openai_compatible",
         )
         if resp.status_code >= 400:
             raise RuntimeError(f"OpenAI HTTP {resp.status_code}: {resp.text[:200]}")
@@ -178,8 +196,11 @@ def generate_email_draft(
         if not key:
             raise ValueError("Gemini API key is required (enter it in the AI Assistant or Settings).")
         mdl = (model or "gemini-2.0-flash").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._\-]+", mdl):
+            raise ValueError("That model name is not valid.")
         resp = SafeFetcher.safe_post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent?key={key}",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent",
+            headers={"x-goog-api-key": key},
             json_body={
                 "contents": [{"parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}],
             },
