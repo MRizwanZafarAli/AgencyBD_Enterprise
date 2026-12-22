@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ErasePerson } from '../components/settings/ErasePerson';
 import { ErrorLog } from '../components/settings/ErrorLog';
 import { AccountsPanel } from '../components/settings/AccountsPanel';
 import type { FC } from 'react';
@@ -68,7 +69,7 @@ export const Settings: FC<{ me: Me; section: string; setSection: (s: string) => 
           {section === 'sending' && (<div className="space-y-6"><GovernanceAndLearning />
             <button onClick={() => setRouting((v) => !v)} className="text-xs text-indigo-300 hover:text-indigo-200 underline">{routing ? 'Hide' : 'Show'} sender-routing tools</button>{routing && <FleetRouter />}</div>)}
           {section === 'dns' && <DnsStudio />}
-          {section === 'unsub' && <CanSpamVault />}
+          {section === 'unsub' && <div className="space-y-4"><CanSpamVault />{me.role === 'super_admin' && <ErasePerson />}</div>}
           {section === 'team' && <EnterpriseRbac selectedTenant={me.org_id} />}
           {section === 'accounts' && <AccountsPanel />}
           {section === 'security' && <div className="space-y-4"><SecurityPanel me={me} onSignOut={onSignOut} /><ErrorLog /></div>}

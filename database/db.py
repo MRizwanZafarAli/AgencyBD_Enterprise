@@ -1327,18 +1327,16 @@ def log_audit_trail(lead_id: Optional[int], actor: str, action: str, metadata: d
         c.commit()
 
 def is_entity_suppressed(email_or_domain: str, conn: Optional[sqlite3.Connection] = None) -> bool:
-    """Checks constant-time SHA-256 hash against global suppression vault."""
+    """True if the address or domain is blocked, whether it was stored with the keyed hash (unsubscribes) or the older plain one."""
+    from compliance.suppression import KeyedSuppressionVault
     clean_val = email_or_domain.lower().strip()
-    target_hash = SecurityVault.generate_sha256_hash(clean_val)
+    hashes = (SecurityVault.generate_sha256_hash(clean_val), KeyedSuppressionVault.hash_entity(clean_val),
+              KeyedSuppressionVault._legacy_hash(clean_val))
+    query = "SELECT 1 FROM suppression_vault WHERE entity_hash IN (?, ?, ?)"
     if conn is not None:
-        cursor = conn.cursor()
-        cursor.execute("SELECT 1 FROM suppression_vault WHERE entity_hash = ?", (target_hash,))
-        return cursor.fetchone() is not None
-
+        return conn.execute(query, hashes).fetchone() is not None
     with get_db() as c:
-        cursor = c.cursor()
-        cursor.execute("SELECT 1 FROM suppression_vault WHERE entity_hash = ?", (target_hash,))
-        return cursor.fetchone() is not None
+        return c.execute(query, hashes).fetchone() is not None
 
 def add_entity_to_suppression(email_or_domain: str, entity_type: str = "email", reason: str = "user_unsubscribe", conn: Optional[sqlite3.Connection] = None) -> None:
     """Permanently hashes and suppresses an entity from all future campaigns."""

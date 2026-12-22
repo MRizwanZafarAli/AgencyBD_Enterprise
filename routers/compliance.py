@@ -7,9 +7,10 @@ import html
 from typing import Optional, List, Dict, Any
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from security.auth import Principal, require_permission
+from compliance import data_rights
 from compliance.country_policy import CountryComplianceEngine
 from compliance.suppression import KeyedSuppressionVault
 from compliance.footer import ComplianceFooterBuilder
@@ -66,6 +67,19 @@ def _invalid_link() -> Response:
     return _page("This link is not valid",
                  "The unsubscribe link is invalid or has been altered. Reply to the email and ask to be removed instead.",
                  status=400)
+
+
+class EraseRequest(BaseModel):
+    email: str = Field(..., max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    confirm: bool = False
+
+
+@router.post("/erase")
+def erase(req: EraseRequest, principal: Principal = Depends(require_permission("data:erase"))):
+    """Permanently deletes what is held about one person and stops any future contact. Super admin only."""
+    if not req.confirm:
+        raise HTTPException(status_code=422, detail="Tick the box to confirm: this cannot be undone.")
+    return {"erased": data_rights.erase_person(principal.org_id, req.email)}
 
 
 @router.get("/unsubscribe")

@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from compliance import data_rights
 from config.settings import DATA_DIR, DB_PATH
 from core import errorlog
 from scripts.backup_db import backup
@@ -65,6 +66,10 @@ class Housekeeper(threading.Thread):
                 replywatch.poll_all()
             except Exception:
                 logger.exception("reply check failed")
+            try:
+                data_rights.apply_retention()
+            except Exception:
+                logger.exception("applying the retention period failed")
             try:
                 errorlog.flush()
             except Exception:
