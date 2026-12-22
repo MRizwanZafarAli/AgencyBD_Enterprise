@@ -75,11 +75,19 @@ async def lifespan(_app: FastAPI):
         lead_worker = _leads.start()                    # idles until a search is saved
     except Exception:
         logger.exception("could not start the lead finder")
+    keeper = None
+    try:
+        from workflows import housekeeping as _housekeeping
+        keeper = _housekeeping.start()                  # daily backup
+    except Exception:
+        logger.exception("could not start housekeeping")
     if os.getenv("AGENCYBD_SCHEDULER", "off").lower() in ("on", "true", "1"):
         from workflows.scheduler import SchedulerThread
         runner = SchedulerThread(int(os.getenv("AGENCYBD_SCHEDULER_INTERVAL", "60")))
         runner.start()
     yield
+    if keeper:
+        keeper.stop()
     if runner:
         runner.stop()
     if alert_worker:
