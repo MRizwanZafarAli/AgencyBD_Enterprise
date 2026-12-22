@@ -876,7 +876,8 @@ def test_email_hub_and_tools_qa_suppression_merge_guard_and_noindex():
             "to_email": "alex@gmail.com",
             "subject": "{Hi|Hello} {{first_name|there}}",
             "body": "Quick note for {{first_name|there}} at {{company}} — happy to share a brief teardown.",
-            "is_test": True,
+            "country_code": "US",
+            "as_draft": True,
         },
     )
     assert ok_merge.status_code == 200

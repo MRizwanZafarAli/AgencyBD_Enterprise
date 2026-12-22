@@ -113,15 +113,22 @@ def test_email_send_saves_as_draft(client, admin_headers):
 
 
 @pytest.mark.network
-def test_email_direct_dispatch_and_history(client, admin_headers):
+def test_email_direct_dispatch_and_history(client, admin_headers, monkeypatch):
     """Direct email send dispatches, records event in outreach_events, and updates metrics."""
-    # Ensure a mailbox exists
-    MailboxRegistry.register_mailbox(
+    from outbound.providers.base import SendResult
+    from outbound.providers.smtp import SmtpProvider
+    monkeypatch.setattr(SmtpProvider, "send", lambda self, m: SendResult(
+        success=True, provider="smtp", status="sent", provider_message_id="<id@test>"))
+    # A mailbox with real SMTP settings: without them nothing can be sent
+    box = MailboxRegistry.register_mailbox(
         org_id="org_default",
         email="alex@apexcore.ai",
         display_name="Alex Mercer",
         daily_cap=50,
         skip_warmup=True,
+        smtp_host="smtp.gmail.com",
+        smtp_username="alex",
+        smtp_password="test-only",
     )
 
     with get_db() as db:
@@ -136,6 +143,7 @@ def test_email_direct_dispatch_and_history(client, admin_headers):
             "recipient_name": "Alex Mercer",
             "company_name": "Google LLC",
             "country_code": "US",
+            "from_mailbox_id": box["id"],
         },
         headers=admin_headers,
     )

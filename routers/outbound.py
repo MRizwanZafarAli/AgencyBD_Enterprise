@@ -71,14 +71,15 @@ def verify_email(req: VerifyEmailRequest, principal: Principal = Depends(require
 
 
 @router.post("/sequence/step")
-def execute_sequence_step(req: ExecuteSequenceStepRequest, principal: Principal = Depends(require_permission("outreach:dispatch"))):
+def execute_sequence_step(req: ExecuteSequenceStepRequest, principal: Principal = Depends(require_permission("outreach:draft"))):
     """Runs one outreach step through the full guard chain. First touches normally return `pending_approval`."""
     res = OutreachSequenceWorkflow().execute_step(
         org_id=principal.org_id, recipient_email=req.recipient_email,
         step=SequenceStep(step_number=req.step_number, delay_days=req.delay_days, subject=req.subject, body=req.body,
                           channel=req.channel or "email"),
         country_code=req.country_code, lead_id=req.lead_id, recipient_name=req.recipient_name or "",
-        company_name=req.company_name or "", deal_value=req.deal_value, created_by=principal.user_id)
+        company_name=req.company_name or "", deal_value=req.deal_value, created_by=principal.user_id,
+        may_send=principal.has_permission("outreach:dispatch"))
     return {"status": res.status, "step_number": res.step_number, "recipient_email": res.recipient_email,
             "mailbox_used": res.mailbox_used, "message_id": res.message_id, "reason": res.reason,
             "draft_id": res.draft_id, "diagnostics": res.diagnostics}

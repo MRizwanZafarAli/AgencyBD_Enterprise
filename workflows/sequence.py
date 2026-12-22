@@ -162,7 +162,9 @@ class OutreachSequenceWorkflow:
         deal_value: Optional[float] = None,
         enrollment_id: Optional[int] = None,
         created_by: str = "api",
+        may_send: bool = True,
     ) -> SequenceExecutionResult:
+        """`may_send=False` (the caller lacks the send permission) always queues for approval."""
         email = recipient_email.strip().lower()
         bad_content = check_outreach_text(step.subject, step.body)
         if bad_content:
@@ -174,7 +176,7 @@ class OutreachSequenceWorkflow:
 
         draft_id = self._create_draft(org_id, email, step, country_code or "", lead_id, recipient_name, company_name,
                                       deal_value, enrollment_id, decision.rule_name, created_by)
-        if decision.requires_human_approval:
+        if decision.requires_human_approval or not may_send:
             ApprovalRepository.create_approval_request(
                 subject_type="outbound_draft", subject_id=draft_id, requested_by=created_by, org_id=org_id,
                 reason=f"{decision.autonomy_level}: {decision.reason}")

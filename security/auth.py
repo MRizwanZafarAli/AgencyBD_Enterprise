@@ -73,7 +73,6 @@ ROLE_PERMISSIONS: Dict[str, List[str]] = {
         "replies:triage",
         "booking:create",
         "outreach:draft",
-        "outreach:dispatch",
         "approvals:read"
     ],
     "auditor": [
@@ -93,6 +92,9 @@ class Principal(BaseModel):
     role: str
     permissions: List[str]
     auth_method: str  # always "jwt": a session issued after a password sign-in
+
+    def has_permission(self, permission: str) -> bool:
+        return "*" in self.permissions or permission in self.permissions
 
 
 class SecurityService:
@@ -217,7 +219,7 @@ def require_role(allowed_roles: List[str]):
 def require_permission(permission: str):
     """FastAPI dependency enforcing a single permission."""
     def perm_checker(principal: Principal = Depends(get_current_principal)) -> Principal:
-        if "*" in principal.permissions or permission in principal.permissions:
+        if principal.has_permission(permission):
             return principal
         raise HTTPException(
             status_code=403,

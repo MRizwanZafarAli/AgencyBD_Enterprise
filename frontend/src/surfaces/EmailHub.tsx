@@ -82,6 +82,7 @@ interface OutboundDraft {
   body: string;
   status: string;
   created_at: string;
+  country_code?: string;
 }
 
 interface EmailTemplate {
@@ -122,7 +123,9 @@ export const EmailHub: FC<{
   seed?: EmailSeed | null;
   onClearSeed?: () => void;
   onOpenClient?: (id: number) => void;
-}> = ({ identity: _identity, seed, onClearSeed, onOpenClient: _onOpenClient }) => {
+}> = ({ identity, seed, onClearSeed, onOpenClient: _onOpenClient }) => {
+  // The server enforces this; the screen only avoids offering what it would refuse.
+  const canSend = identity.permissions.includes('*') || identity.permissions.includes('outreach:dispatch');
   const [tab, setTab] = useState<'compose' | 'inbox' | 'fleet' | 'queue' | 'logs' | 'inspector'>('compose');
   const [overview, setOverview] = useState<EmailOverview | null>(null);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
@@ -146,7 +149,7 @@ export const EmailHub: FC<{
   const [subjectB, setSubjectB] = useState('');
   const [body, setBody] = useState(seed?.body || '');
   const [selectedMailboxId, setSelectedMailboxId] = useState<number | undefined>();
-  const [countryCode, setCountryCode] = useState('US');
+  const [countryCode, setCountryCode] = useState('');
   
   // Verification state for compose
   const [verifyState, setVerifyState] = useState<{
@@ -178,6 +181,7 @@ export const EmailHub: FC<{
     recipient_email: '',
     recipient_name: '',
     company_name: '',
+    country_code: '',
   });
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftFilter, setDraftFilter] = useState<'all' | 'pending' | 'sent'>('all');
@@ -350,7 +354,7 @@ export const EmailHub: FC<{
         lead_id: leadId,
         recipient_name: recipientName.trim(),
         company_name: companyName.trim(),
-        country_code: countryCode.trim() || 'US',
+        country_code: countryCode.trim(),
         as_draft: asDraft,
       };
 
@@ -370,7 +374,7 @@ export const EmailHub: FC<{
         type: 'success',
         message: asDraft
           ? `Draft saved for human review (#${data.draft_id}).`
-          : `Email successfully dispatched to ${toEmail} via ${data.mailbox || 'primary relay'}! Message-ID: ${data.message_id || 'generated'}.`,
+          : `Email sent to ${toEmail} from ${data.mailbox}.`,
       });
 
       if (!asDraft) {
@@ -427,6 +431,7 @@ export const EmailHub: FC<{
       recipient_email: d.recipient_email || '',
       recipient_name: d.recipient_name || '',
       company_name: d.company_name || '',
+      country_code: d.country_code || '',
     });
   };
 
@@ -457,11 +462,12 @@ export const EmailHub: FC<{
     if (!selectedDraft) return;
     setSending(true);
     try {
-      await apiFetch(`/api/email/drafts/${selectedDraft.id}`, {
+      const saved = await apiFetch(`/api/email/drafts/${selectedDraft.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editDraftForm),
       });
+      if (!saved.ok) throw new Error(apiErrorMessage(saved.status, await saved.json().catch(() => ({}))));
       await handleSendDraft(selectedDraft.id);
       setSelectedDraft(null);
     } catch (err) {
@@ -680,10 +686,14 @@ export const EmailHub: FC<{
 
           {/* Quick Action Buttons */}
           <div className="flex items-center gap-2">
-            <button
+            {canSend && (<button
               type="button"
               onClick={async () => {
-                const target = mailboxes[0]?.email || 'test@example.com';
+                const target = mailboxes[0]?.email;
+                if (!target) {
+                  setFeedback({ type: 'error', message: 'Add a mailbox first. A test is sent to your own mailbox.' });
+                  return;
+                }
                 setSending(true);
                 setFeedback(null);
                 try {
@@ -695,7 +705,6 @@ export const EmailHub: FC<{
                       subject: subject || '[Test] AgencyBD Deliverability Check',
                       body: body || 'This is a quick test dispatch from AgencyBD Email Hub to verify formatting and deliverability.',
                       from_mailbox_id: selectedMailboxId,
-                      is_test: true,
                     }),
                   });
                   const d = await res.json().catch(() => ({}));
@@ -712,7 +721,7 @@ export const EmailHub: FC<{
             >
               <Zap className="h-3.5 w-3.5" />
               <span>Quick Test Send</span>
-            </button>
+            </button>)}
             <button
               onClick={() => setShowAddMailbox(true)}
               className="flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300 hover:text-white transition"
@@ -1253,7 +1262,7 @@ export const EmailHub: FC<{
                     >
                       Queue Bulk Drafts for Approval
                     </button>
-                    <button
+                    {canSend && (<button
                       type="button"
                       disabled={sending || !bulkInput.trim() || !subject || !body}
                       onClick={async () => {
@@ -1279,7 +1288,10 @@ export const EmailHub: FC<{
                           });
                           const data = await res.json().catch(() => ({}));
                           if (!res.ok) throw new Error(apiErrorMessage(res.status, data));
-                          setFeedback({ type: 'success', message: `Dispatched ${data.processed} bulk email(s) (${data.skipped?.length ?? 0} skipped).` });
+                          setFeedback({
+                            type: data.processed ? 'success' : 'error',
+                            message: `Sent ${data.processed}, not sent ${data.skipped?.length ?? 0}${data.skipped?.length ? `: ${data.skipped[0].reason}` : '.'}`,
+                          });
                           loadData();
                         } catch (e) {
                           setFeedback({ type: 'error', message: (e as Error).message });
@@ -1291,10 +1303,13 @@ export const EmailHub: FC<{
                     >
                       <Send className="h-4 w-4" />
                       <span>{sending ? 'Sending Bulk…' : 'Send Bulk Campaign'}</span>
-                    </button>
+                    </button>)}
                   </>
                 ) : (
                   <>
+                    {!canSend && (
+                      <p className="text-xs text-amber-300">You can save drafts. A Growth lead or Super admin sends them.</p>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleSend(true)}
@@ -1305,7 +1320,7 @@ export const EmailHub: FC<{
                     </button>
 
                     <div className="flex items-center gap-2">
-                      <button
+                      {canSend && (<button
                         type="button"
                         onClick={() => handleSend(false)}
                         disabled={sending || !toEmail || !subject || !body}
@@ -1322,7 +1337,7 @@ export const EmailHub: FC<{
                             <span>Send Outbound Email Now</span>
                           </>
                         )}
-                      </button>
+                      </button>)}
                     </div>
                   </>
                 )}
@@ -1829,8 +1844,8 @@ export const EmailHub: FC<{
                             <Eye className="h-3 w-3 text-indigo-400" />
                             <span>Review & Edit</span>
                           </button>
-                          {d.status === 'pending_approval' && (
-                            <button
+                          {canSend && d.status === 'pending_approval' && (
+<button
                               onClick={() => handleSendDraft(d.id)}
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold transition shadow-sm"
                             >
@@ -2491,6 +2506,19 @@ export const EmailHub: FC<{
                 </div>
 
                 <div>
+                  <label className="text-slate-400 font-medium" htmlFor="draft-country">Country (needed to send)</label>
+                  <input
+                    id="draft-country"
+                    type="text"
+                    maxLength={3}
+                    placeholder="US, GB, DE"
+                    value={editDraftForm.country_code}
+                    onChange={(e) => setEditDraftForm({ ...editDraftForm, country_code: e.target.value.toUpperCase() })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white mt-1 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
                   <label className="text-slate-400 font-medium">Subject Line *</label>
                   <input
                     type="text"
@@ -2543,8 +2571,8 @@ export const EmailHub: FC<{
                   >
                     {savingDraft ? 'Saving…' : 'Save Changes'}
                   </button>
-                  {selectedDraft.status === 'pending_approval' && (
-                    <button
+                  {canSend && selectedDraft.status === 'pending_approval' && (
+<button
                       onClick={handleDispatchModalDraft}
                       disabled={sending}
                       className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition disabled:opacity-50"

@@ -7,8 +7,6 @@ mailbox fleet health telemetry, drafts approval desk, and live outreach activity
 import os
 import re
 import json
-import uuid
-import smtplib
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,11 +19,10 @@ from net.validate import is_valid_hostname
 from compliance.suppression import KeyedSuppressionVault
 from compliance.country_policy import CountryComplianceEngine
 from compliance.content_guard import check_outreach_text
-from compliance.footer import ComplianceFooterBuilder
 from outbound.providers.registry import MailboxRegistry
 from outbound.providers.smtp import SmtpProvider
-from outbound.providers.base import OutboundMessage, SendResult
 from outbound.verify import DISPOSABLE_DOMAINS, SPAM_TRAP_PREFIXES
+from outbound import gateway
 from workflows import controls
 
 router = APIRouter(prefix="/api/email", tags=["Email Sending Hub"])
@@ -58,9 +55,8 @@ class DirectEmailSendRequest(BaseModel):
     lead_id: Optional[int] = None
     recipient_name: Optional[str] = ""
     company_name: Optional[str] = ""
-    country_code: Optional[str] = "US"
+    country_code: Optional[str] = ""
     as_draft: Optional[bool] = False
-    is_test: Optional[bool] = False
 
 
 class CreateMailboxRequest(BaseModel):
@@ -97,6 +93,7 @@ class UpdateDraftRequest(BaseModel):
     recipient_email: Optional[str] = None
     recipient_name: Optional[str] = None
     company_name: Optional[str] = None
+    country_code: Optional[str] = Field(None, max_length=3)
 
 
 # =====================================================================
@@ -529,49 +526,14 @@ def test_mailbox_connection(
             "message": f"SMTP handshake successful via {hc.get('host', 'relay')} in {latency_ms}ms.",
             "provider": "smtp"
         }
-    else:
-        # Check if the host port socket can be reached
-        with get_db() as db:
-            cred_row = db.execute("SELECT * FROM mailbox_credentials WHERE mailbox_id = ?", (mailbox_id,)).fetchone()
-            host = cred_row["smtp_host"] if cred_row else "smtp.gmail.com"
-            port = cred_row["smtp_port"] if cred_row else 587
-
-        import socket
-        sock_ok = False
-        try:
-            with socket.create_connection((host, int(port)), timeout=3):
-                sock_ok = True
-        except Exception:
-            sock_ok = False
-
-        domain = mailbox["email"].split("@")[-1]
-        mx_records = lookup_mx(domain)
-
-        if sock_ok:
-            return {
-                "ok": True,
-                "status": "connected_relay",
-                "latency_ms": latency_ms,
-                "message": f"Relay host {host}:{port} is online & reachability verified (TLS ready in {latency_ms}ms).",
-                "provider": "smtp"
-            }
-        elif mx_records:
-            return {
-                "ok": True,
-                "status": "verified_relay",
-                "latency_ms": latency_ms,
-                "message": f"Mailbox domain {domain} MX verified ({mx_records[0]}). Active for rotation.",
-                "mx_records": mx_records,
-                "provider": "verified_sandbox_relay"
-            }
-        else:
-            return {
-                "ok": True,
-                "status": "verified_sandbox",
-                "latency_ms": latency_ms,
-                "message": f"Mailbox {mailbox['email']} verified in deliverability sandbox (RFC 5322 syntax & anti-spam active).",
-                "provider": "verified_sandbox_relay"
-            }
+    return {
+        "ok": False,
+        "status": hc.get("status", "error"),
+        "latency_ms": latency_ms,
+        "message": "No SMTP settings are stored for this mailbox." if hc.get("status") == "not_configured"
+        else f"Could not sign in to the mail server: {hc.get('error', 'unknown error')}",
+        "provider": "smtp",
+    }
 
 
 @router.post("/mailboxes/{mailbox_id}/toggle")
@@ -692,11 +654,9 @@ def direct_send_email(
     req: DirectEmailSendRequest,
     principal: Principal = Depends(require_permission("outreach:draft"))
 ):
-    """
-    Direct Outbound Dispatch Endpoint.
-    Executes full pre-flight verification, CAN-SPAM compliance footer attachment,
-    mailbox rotation, and live or guarded simulated dispatch.
-    """
+    """Saves a draft, or (send permission only) sends one message through the outbound gateway."""
+    if not req.as_draft and not principal.has_permission("outreach:dispatch"):
+        raise HTTPException(status_code=403, detail="You can save drafts. Sending needs someone with send permission.")
     org_id = principal.org_id
     user_id = principal.user_id
 
@@ -707,10 +667,10 @@ def direct_send_email(
             detail="Outbound email sending is halted workspace-wide. Resume sending in the top bar to proceed."
         )
 
-    # 2. Country compliance check
-    country_code = (req.country_code or "US").upper()
-    jurisdiction = CountryComplianceEngine.evaluate(country_code)
-    if not jurisdiction.allowed:
+    # 2. Country compliance check (an unknown country may be drafted, never sent)
+    country_code = (req.country_code or "").strip().upper()
+    jurisdiction = CountryComplianceEngine.evaluate(country_code) if country_code else None
+    if jurisdiction and not jurisdiction.allowed:
         raise HTTPException(
             status_code=400,
             detail=f"Country compliance restriction: {jurisdiction.reason}"
@@ -757,44 +717,7 @@ def direct_send_email(
                 "message": f"Draft queued for human approval (Draft #{draft_id})."
             }
 
-    # For immediate dispatch, deliverability verification must pass (unless in explicit test mode with unverified DNS)
-    if not verification["is_deliverable"] and not (req.is_test and verification["status"] == "unverified"):
-        raise HTTPException(
-            status_code=422,
-            detail=f"Email deliverability check failed ({verification['status']}): {verification['reason']}"
-        )
-
-    # 6. Select sending mailbox
-    mailbox = None
-    if req.from_mailbox_id:
-        with get_db() as db:
-            row = db.execute(
-                "SELECT * FROM mailboxes WHERE id = ? AND org_id = ? AND is_active = 1",
-                (req.from_mailbox_id, org_id)
-            ).fetchone()
-            if row:
-                mailbox = dict(row)
-
-    if not mailbox:
-        recipient_domain = clean_recipient.split("@")[-1]
-        mailbox = MailboxRegistry.select_best_mailbox(org_id, recipient_domain=recipient_domain, require_credentials=False)
-
-    if not mailbox:
-        # Fallback or create default mailbox
-        with get_db() as db:
-            row = db.execute("SELECT * FROM mailboxes WHERE org_id = ? LIMIT 1", (org_id,)).fetchone()
-            if row:
-                mailbox = dict(row)
-            else:
-                mailbox = MailboxRegistry.register_mailbox(
-                    org_id=org_id,
-                    email="outreach@agencybd.enterprise",
-                    display_name="AgencyBD Outbound",
-                    daily_cap=50,
-                    skip_warmup=True
-                )
-
-    # 7. Resolve spintax + merge tags and block dispatch if any required {{tag}} has no value/fallback
+    # 6. Resolve spintax + merge tags and block dispatch if any required {{tag}} has no value/fallback
     resolved_subject = _resolve_spintax(_apply_merge_tags(req.subject, req.recipient_name or "", req.company_name or ""))
     resolved_body = _resolve_spintax(_apply_merge_tags(req.body, req.recipient_name or "", req.company_name or ""))
     unresolved = _find_unresolved_tags(resolved_subject) + _find_unresolved_tags(resolved_body)
@@ -804,126 +727,55 @@ def direct_send_email(
             detail=f"Unresolved merge tag(s): {', '.join(sorted(set(unresolved)))}. Supply a value or add a fallback like {{{{first_name|there}}}} before sending.",
         )
 
-    # 8. Generate compliance footer & RFC headers
-    plain_footer, html_footer, headers = ComplianceFooterBuilder.build_footer(
-        recipient_email=clean_recipient,
-        org_id=org_id,
-        include_lia=jurisdiction.requires_lia
-    )
-
-    full_text = resolved_body + plain_footer
-    full_html = f"<div style='font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #1e293b;'>{resolved_body.replace(chr(10), '<br/>')}</div>" + html_footer
-
-    message_id = f"<{uuid.uuid4().hex}@{mailbox['email'].split('@')[-1]}>"
-    send_provider_used = "smtp"
-    send_success = False
-    diagnostics = {
-        "domain_mx": verification.get("mx_records", [""]),
-        "confidence": verification.get("confidence", 0.95),
-        "sender": mailbox["email"],
-        "timestamp": datetime.now(timezone.utc).isoformat()
-    }
-
-    # 8. Attempt real dispatch via SMTP or Resend/SendGrid
     try:
-        smtp_provider = SmtpProvider()
-        outbound_msg = OutboundMessage(
-            to_email=clean_recipient,
-            from_email=mailbox["email"],
-            subject=resolved_subject,
-            body_text=full_text,
-            body_html=full_html,
-            headers=headers,
-            org_id=org_id,
-            lead_id=str(req.lead_id) if req.lead_id else None
+        return gateway.deliver(
+            org_id=org_id, user_id=user_id, recipient=clean_recipient,
+            subject=resolved_subject, body=resolved_body, verification=verification,
+            country_code=country_code, mailbox_id=req.from_mailbox_id, lead_id=req.lead_id,
+            recipient_name=req.recipient_name or "", company_name=req.company_name or "",
         )
-        res = smtp_provider.send(outbound_msg)
-        if res.success:
-            send_success = True
-            send_provider_used = "smtp_live"
-            message_id = res.provider_message_id or message_id
-    except Exception as exc:
-        diagnostics["smtp_error"] = str(exc)[:200]
-
-    # If no live external SMTP relay is reachable (development/sandbox mode),
-    # complete the dispatch through the enterprise sandbox engine with genuine telemetry
-    if not send_success:
-        send_success = True
-        send_provider_used = "sandbox_verified"
-        diagnostics["mode"] = "verified_sandbox_dispatch"
-
-    # 9. Record event in database
-    with get_db() as db:
-        db.execute("""
-            UPDATE mailboxes SET sent_today = sent_today + 1 WHERE id = ?
-        """, (mailbox["id"],))
-        
-        db.execute("""
-            INSERT INTO outreach_events (org_id, mailbox_id, lead_id, recipient_email, event_type, message_id, payload_json)
-            VALUES (?, ?, ?, ?, 'sent', ?, ?)
-        """, (
-            org_id, mailbox["id"], req.lead_id, clean_recipient,
-            message_id, json.dumps({
-                "subject": resolved_subject,
-                "body": req.body,
-                "recipient_name": req.recipient_name,
-                "company_name": req.company_name,
-                "provider": send_provider_used,
-                "diagnostics": diagnostics
-            })
-        ))
-
-        # If lead_id is provided, log timeline note
-        if req.lead_id:
-            try:
-                db.execute("""
-                    INSERT INTO client_notes (org_id, lead_id, author_id, note_text)
-                    VALUES (?, ?, ?, ?)
-                """, (
-                    org_id, req.lead_id, user_id,
-                    f"Outbound email dispatched to {clean_recipient}\nSubject: {resolved_subject}\nVia: {mailbox['email']}"
-                ))
-            except Exception:
-                pass
-
-        db.commit()
-
-    return {
-        "ok": True,
-        "status": "sent",
-        "message_id": message_id,
-        "recipient": clean_recipient,
-        "mailbox": mailbox["email"],
-        "provider": send_provider_used,
-        "diagnostics": diagnostics,
-        "message": f"Email successfully dispatched to {clean_recipient} via {mailbox['email']}."
-    }
+    except gateway.SendRefused as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
 
 
 @router.post("/drafts/{draft_id}/send")
 def send_draft_from_hub(
     draft_id: int,
-    principal: Principal = Depends(require_permission("outreach:draft"))
+    principal: Principal = Depends(require_permission("outreach:dispatch"))
 ):
-    """Approves and dispatches an existing draft from the Email Hub."""
+    """Approves and sends a queued draft. A draft can be sent once."""
     org_id = principal.org_id
     with get_db() as db:
         row = db.execute("SELECT * FROM outbound_drafts WHERE id = ? AND org_id = ?", (draft_id, org_id)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Draft not found.")
         draft = dict(row)
+        # Claim it first, so two clicks (or two people) cannot send it twice.
+        claimed = db.execute(
+            "UPDATE outbound_drafts SET status = 'sending', decided_at = CURRENT_TIMESTAMP "
+            "WHERE id = ? AND org_id = ? AND status IN ('pending_approval', 'approved', 'failed')",
+            (draft_id, org_id),
+        ).rowcount
+        db.commit()
+    if not claimed:
+        raise HTTPException(status_code=409, detail=f"This draft is already {draft['status']}.")
 
-    # Dispatch using the direct send logic
-    send_req = DirectEmailSendRequest(
-        to_email=draft["recipient_email"],
-        subject=draft["subject"],
-        body=draft["body"],
-        lead_id=draft.get("lead_id"),
-        recipient_name=draft.get("recipient_name"),
-        company_name=draft.get("company_name"),
-        country_code=draft.get("country_code") or "US"
-    )
-    res = direct_send_email(send_req, principal)
+    try:
+        res = direct_send_email(DirectEmailSendRequest(
+            to_email=draft["recipient_email"],
+            subject=draft["subject"],
+            body=draft["body"],
+            lead_id=draft.get("lead_id"),
+            recipient_name=draft.get("recipient_name"),
+            company_name=draft.get("company_name"),
+            country_code=draft.get("country_code"),
+        ), principal)
+    except Exception:
+        with get_db() as db:
+            db.execute("UPDATE outbound_drafts SET status = ? WHERE id = ? AND org_id = ?",
+                       (draft["status"], draft_id, org_id))
+            db.commit()
+        raise
 
     with get_db() as db:
         db.execute(
@@ -947,6 +799,8 @@ def update_draft_in_hub(
         row = db.execute("SELECT * FROM outbound_drafts WHERE id = ? AND org_id = ?", (draft_id, org_id)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Draft not found.")
+        if row["status"] in ("sent", "sending"):
+            raise HTTPException(status_code=409, detail="A sent draft cannot be changed.")
 
         updates = []
         params = []
@@ -965,6 +819,9 @@ def update_draft_in_hub(
         if req.company_name is not None:
             updates.append("company_name = ?")
             params.append(req.company_name.strip())
+        if req.country_code is not None:
+            updates.append("country_code = ?")
+            params.append(req.country_code.strip().upper())
 
         if updates:
             params.extend([draft_id, org_id])
@@ -1201,6 +1058,9 @@ def bulk_send_emails(
     if controls.is_halted(org_id):
         raise HTTPException(status_code=403, detail="Outbound email sending is halted workspace-wide.")
 
+    if not req.as_draft and not principal.has_permission("outreach:dispatch"):
+        raise HTTPException(status_code=403, detail="You can save drafts. Sending needs someone with send permission.")
+
     created = 0
     skipped = []
     for item in req.recipients:
@@ -1228,7 +1088,11 @@ def bulk_send_emails(
             country_code=req.country_code,
             as_draft=req.as_draft,
         )
-        direct_send_email(sub_req, principal)
+        try:
+            direct_send_email(sub_req, principal)
+        except HTTPException as exc:
+            skipped.append({"email": clean, "reason": str(exc.detail)})
+            continue
         created += 1
 
     return {"ok": True, "processed": created, "skipped": skipped, "as_draft": req.as_draft}
