@@ -20,7 +20,9 @@ interface Detail {
   lead: { id: number; company_name: string; domain: string; phone: string | null; address: string | null; notes: string | null; reviews_count: number; rating: number };
   company_id: number; has_website: boolean;
   priority: { score: number; band: string; reasons: string[]; needs: string[]; confidence: string };
-  contacts: Array<{ id: number; first_name: string; last_name: string; title: string; email: string; verification_status: string }>;
+  contacts: Array<{ id: number; first_name: string; last_name: string; title: string; email: string; verification_status: string; confirmed_by: string | null }>;
+  signed_in_with_name: boolean;
+  suggested_email: { subject: string; body: string } | null;
   audit: { id: number; status: string; overall_score: number | null; created_at: string } | null;
   work_items: Array<{ id: number; title: string; detail: string }>;
 }
@@ -67,7 +69,17 @@ export const ClientPage: FC<{
   const [contact, setContact] = useState({ first_name: '', last_name: '', title: '', email: '' });
   const [adding, setAdding] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
+  const [confirming, setConfirming] = useState<{ id: number; basis: string; evidence: string; your_name: string } | null>(null);
 
+  const compose = (c: Detail['contacts'][number]) => {
+    const name = c.first_name || 'there';
+    const draft = d!.suggested_email;
+    return {
+      recipient: c.email, recipientName: `${c.first_name} ${c.last_name}`.trim(), companyName: d!.lead.company_name, leadId: d!.lead.id,
+      subject: draft?.subject ?? `A quick note for ${d!.lead.company_name}`,
+      body: draft ? draft.body.replace('Hi there,', `Hi ${name},`) : `Hi ${name},\n\n`,
+    };
+  };
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label); setError(''); setNote('');
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Failed'); } finally { setBusy(''); }
@@ -90,6 +102,9 @@ export const ClientPage: FC<{
   });
   const addContact = (e: FormEvent) => { e.preventDefault(); run('contact', async () => { await send(`/api/clients/${leadId}/contacts`, 'POST', contact); setContact({ first_name: '', last_name: '', title: '', email: '' }); setAdding(false); detail.reload(); }); };
   const verify = (cid: number) => run('verify', async () => { const r = await send<{ verified: boolean; reason: string }>(`/api/clients/${leadId}/contacts/${cid}/verify`, 'POST'); setNote(r.verified ? 'Verified.' : `Not verified: ${r.reason}`); detail.reload(); });
+  const confirmAddress = (e: FormEvent) => { e.preventDefault(); run('confirm', async () => {
+    await send(`/api/clients/${leadId}/contacts/${confirming!.id}/confirm`, 'POST', { basis: confirming!.basis, evidence: confirming!.evidence, your_name: confirming!.your_name });
+    setConfirming(null); setNote('Recorded. This address can now be written to.'); detail.reload(); }); };
   const findContacts = () => run('find', async () => setFound(await send<Found>(`/api/clients/${leadId}/find_contacts`, 'POST')));
   const addCandidate = (c: Candidate) => run('contact', async () => {
     const [first, ...rest] = (c.name ?? 'Team').split(' ');
@@ -231,34 +246,33 @@ export const ClientPage: FC<{
               <ul className="divide-y divide-slate-800">{d.contacts.map((c) => (
                 <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="text-slate-200">{c.first_name} {c.last_name} <span className="text-slate-500">{c.title}</span> <Badge tone={classifyCommitteeRole(c.title).tone}>{classifyCommitteeRole(c.title).label}</Badge><br /><span className="font-mono text-slate-400">{c.email}</span></span>
                   <span className="flex items-center gap-2">
-                    <Badge tone={CONTACT_TONE[c.verification_status] ?? 'warn'}>{c.verification_status}</Badge>
+                    <Badge tone={CONTACT_TONE[c.verification_status] ?? 'warn'}>{c.verification_status === 'verified' && c.confirmed_by ? `confirmed by ${c.confirmed_by}` : c.verification_status}</Badge>
                     {c.verification_status !== 'verified' && <Button small disabled={busy !== ''} onClick={() => verify(c.id)}>Verify</Button>}
+                    {c.verification_status !== 'verified' && c.verification_status !== 'suppressed' && <Button small disabled={busy !== ''} onClick={() => setConfirming({ id: c.id, basis: 'company_website', evidence: '', your_name: '' })}>I know it&apos;s real</Button>}
                     {onSendEmail && c.email && (
                       <Button
                         small
                         variant="primary"
-                        onClick={() => {
-                          const reasons = d?.priority?.reasons ?? [];
-                          const auditSummary = reasons.length > 0 ? reasons.map((r) => `• ${r}`).join('\n') : '';
-                          const defaultBody = auditSummary
-                            ? `Hi ${c.first_name || 'there'},\n\nI was looking into ${d?.lead.company_name || 'your site'} and noticed a few technical and performance observations:\n\n${auditSummary}\n\nWe put together a brief teardown with recommendations on how to address these. Would you be open to a 5-minute walkthrough this week?\n\nBest regards,\nGrowth Team`
-                            : `Hi ${c.first_name || 'there'},\n\nI hope this finds you well. I was reviewing ${d?.lead.company_name || 'your company'} and wanted to share a few observations regarding your digital footprint.\n\nWould you be open to a brief chat this week?\n\nBest regards,\nGrowth Team`;
-
-                          onSendEmail({
-                            recipient: c.email,
-                            recipientName: `${c.first_name} ${c.last_name}`.trim(),
-                            companyName: d?.lead.company_name,
-                            leadId: d?.lead.id,
-                            subject: `Technical audit & performance teardown for ${d?.lead.company_name || 'your site'}`,
-                            body: defaultBody
-                          });
-                          onClose();
-                        }}
+                        onClick={() => { onSendEmail(compose(c)); onClose(); }}
                       >
                         Send Email
                       </Button>
                     )}
-                  </span></li>))}</ul>)}
+                  </span>
+                  {confirming?.id === c.id && (
+                    <form onSubmit={confirmAddress} className="basis-full grid gap-2 rounded-lg border border-slate-800 p-3">
+                      <p className="text-slate-400">No mailbox check is run. A wrong address bounces and can hurt your email reputation, so only confirm what you have seen.</p>
+                      <label className="grid gap-1 text-slate-400">How do you know it?
+                        <select className={field} value={confirming.basis} onChange={(e) => setConfirming({ ...confirming, basis: e.target.value, evidence: '' })}>
+                          <option value="company_website">It is on the company&apos;s website</option>
+                          <option value="from_contact">The contact gave it to us</option>
+                        </select></label>
+                      <input className={field} required maxLength={500} aria-label="Proof" value={confirming.evidence} onChange={(e) => setConfirming({ ...confirming, evidence: e.target.value })}
+                        placeholder={confirming.basis === 'company_website' ? 'Link to the page that shows it' : 'When and how, e.g. business card at an event'} />
+                      {!d.signed_in_with_name && <input className={field} required maxLength={80} placeholder="Your name" aria-label="Your name" value={confirming.your_name} onChange={(e) => setConfirming({ ...confirming, your_name: e.target.value })} />}
+                      <span className="flex gap-2"><Button small variant="primary" disabled={busy !== ''}>Confirm address</Button><Button small type="button" onClick={() => setConfirming(null)}>Cancel</Button></span>
+                    </form>)}
+                  </li>))}</ul>)}
           </Card>
 
           <Card>
@@ -270,24 +284,7 @@ export const ClientPage: FC<{
               {onSendEmail && d?.contacts[0]?.email && (
                 <Button
                   variant="secondary"
-                  onClick={() => {
-                    const primary = d.contacts[0];
-                    const reasons = d?.priority?.reasons ?? [];
-                    const auditSummary = reasons.length > 0 ? reasons.map((r) => `• ${r}`).join('\n') : '';
-                    const defaultBody = auditSummary
-                      ? `Hi ${primary.first_name || 'there'},\n\nI was looking into ${d?.lead.company_name || 'your site'} and noticed a few technical and performance observations:\n\n${auditSummary}\n\nWe put together a brief teardown with recommendations on how to address these. Would you be open to a 5-minute walkthrough this week?\n\nBest regards,\nGrowth Team`
-                      : `Hi ${primary.first_name || 'there'},\n\nI hope this finds you well. I was reviewing ${d?.lead.company_name || 'your company'} and wanted to share a few observations.\n\nBest regards,\nGrowth Team`;
-
-                    onSendEmail({
-                      recipient: primary.email,
-                      recipientName: `${primary.first_name} ${primary.last_name}`.trim(),
-                      companyName: d.lead.company_name,
-                      leadId: d.lead.id,
-                      subject: `Audit insights & performance teardown for ${d.lead.company_name}`,
-                      body: defaultBody
-                    });
-                    onClose();
-                  }}
+                  onClick={() => { onSendEmail(compose(d.contacts[0])); onClose(); }}
                 >
                   Direct Email Dispatch Hub →
                 </Button>

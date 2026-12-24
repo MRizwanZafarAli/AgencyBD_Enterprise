@@ -92,6 +92,9 @@ def _bounce(org_id: str, msg: email.message.Message, raw: bytes, contacted: Set[
         KeyedSuppressionVault.suppress(address, entity_type="email", reason="hard_bounce", source="reply_watch", org_id=org_id)
         MailboxRegistry.record_event(org_id=org_id, recipient_email=address, event_type="bounced", payload={"subject": str(msg.get("Subject", ""))[:200]})
         _stop(org_id, address, "stopped", "bounced")
+        with get_db() as db:
+            db.execute("UPDATE decision_makers SET verification_status = 'invalid', mx_verified = 0 WHERE org_id = ? AND LOWER(email) = ?", (org_id, address))
+            db.commit()
     return len(hits)
 
 

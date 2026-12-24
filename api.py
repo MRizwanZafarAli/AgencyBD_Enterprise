@@ -1480,9 +1480,25 @@ def client_detail(lead_id: int, principal: Principal = Depends(require_permissio
     company_id = crow["id"] if crow else CompanyRepository.create_or_get(name=lead["company_name"], domain=lead["domain"] if not lead["domain"].endswith(".invalid") else None, org_id=org)["id"]
     audit = AuditRunRepository.latest_for_company(company_id, org)
     return {"lead": lead, "company_id": company_id, "priority": lead_priority.score_lead(lead_id, org, persist=False),
-            "contacts": ContactRepository.get_contacts_by_lead(lead_id, org),
+            "contacts": _with_confirmations(org, ContactRepository.get_contacts_by_lead(lead_id, org)),
+            "signed_in_with_name": principal.user_id.startswith("user:"),
+            "suggested_email": _suggested_email(company_id, org, lead["domain"]) if audit and audit["status"] == "completed" else None,
             "audit": ({"id": audit["id"], "status": audit["status"], "overall_score": audit["overall_score"], "created_at": audit["created_at"]} if audit else None),
             "work_items": items, "has_website": not lead["domain"].endswith(".invalid")}
+
+
+def _with_confirmations(org: str, contacts: list) -> list:
+    """Marks contacts a person vouched for, so the screen never calls them machine-verified."""
+    with get_db() as conn:
+        said = {r["email"]: r["confirmed_name"] for r in conn.execute("SELECT email, confirmed_name FROM contact_confirmations WHERE org_id = ?", (org,))}
+    return [{**c, "confirmed_by": said.get(c["email"])} for c in contacts]
+
+
+def _suggested_email(company_id: int, org: str, domain: str) -> Optional[dict]:
+    """The same plain-language draft the autopilot writes, for the person composing by hand."""
+    from agents.outreach_drafter import draft_from_brief
+    from intel.company_brief import CompanyBriefEngine
+    return draft_from_brief(CompanyBriefEngine.generate_brief(company_id, org), "there", domain)
 
 
 class ContactRequest(BaseModel):
@@ -1512,12 +1528,45 @@ def verify_client_contact(lead_id: int, contact_id: int, principal: Principal = 
         row = conn.execute("SELECT * FROM decision_makers WHERE id = ? AND lead_id = ? AND org_id = ?", (contact_id, lead_id, org)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contact not found")
-        result = EmailVerificationGate().verify(row["email"])
+        result = EmailVerificationGate().verify(row["email"], org)
         verified = result.status == "verified" and result.is_deliverable
         conn.execute("UPDATE decision_makers SET verification_status = ?, mx_verified = ? WHERE id = ?",
                      ("verified" if verified else ("invalid" if result.status in ("invalid", "disposable", "spamtrap") else "unverified"), int(verified), contact_id))
         conn.commit()
     return {"verified": verified, "status": result.status, "reason": result.reason, "provider": result.provider}
+
+
+class ConfirmAddressRequest(BaseModel):
+    basis: str
+    evidence: str = Field(..., max_length=500)
+    your_name: str = Field("", max_length=80)
+
+
+@app.post("/api/clients/{lead_id}/contacts/{contact_id}/confirm")
+def confirm_client_contact(lead_id: int, contact_id: int, req: ConfirmAddressRequest, principal: Principal = Depends(require_permission("leads:write"))):
+    """A person vouches for an address when there is no verifier. The record keeps who, how and when (see outbound/confirm.py)."""
+    from outbound import confirm
+    from security import accounts
+    lead = _owned_lead(lead_id, principal)
+    org = lead.get("org_id") or principal.org_id
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM decision_makers WHERE id = ? AND lead_id = ? AND org_id = ?", (contact_id, lead_id, org)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    checked = EmailVerificationGate().verify(row["email"])
+    if checked.status in ("invalid", "disposable", "spamtrap"):
+        raise HTTPException(status_code=422, detail=f"This address cannot be used: {checked.reason}")
+    if checked.provider == "dns_guard":
+        raise HTTPException(status_code=422, detail="The domain could not be looked up just now. Try again in a minute.")
+    name = accounts.display_name(org, principal.user_id) if principal.user_id.startswith(accounts.PREFIX) else req.your_name
+    try:
+        confirm.record(org, row["email"], principal.user_id, name, req.basis, req.evidence, lead["domain"])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    with get_db() as conn:
+        conn.execute("UPDATE decision_makers SET verification_status = 'verified', mx_verified = 1 WHERE id = ?", (contact_id,))
+        conn.commit()
+    return {"verified": True, "confirmed_by": name.strip()}
 
 
 @app.post("/api/clients/{lead_id}/find_contacts")

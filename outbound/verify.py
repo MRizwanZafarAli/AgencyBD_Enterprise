@@ -6,8 +6,9 @@ An address may receive cold email only if it is positively 'verified'. Order of 
   2. real MX lookup (no MX = invalid; DNS unreachable = unverified)
   3. cached vendor verdict (30 days) to avoid paying twice
   4. a real vendor call (ZeroBounce or MillionVerifier)
+  5. when the vendor gives no verdict (or none is configured), a named person's confirmation (see outbound/confirm.py)
 Vendor errors, timeouts, 'unknown', 'catch-all' and 'risky' all mean NOT verified. With no vendor configured the
-gate refuses everything.
+gate refuses everything nobody has confirmed.
 """
 
 import hashlib
@@ -142,7 +143,18 @@ class EmailVerificationGate:
                        "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", (_hash(email), status, provider, detail))
             db.commit()
 
-    def verify(self, email: str) -> VerificationResult:
+    def verify(self, email: str, org_id: Optional[str] = None) -> VerificationResult:
+        """With `org_id`, a person's confirmation in that workspace counts where the vendor has no verdict."""
+        found = self._checked(email)
+        if org_id and found.status in ("unverified", "risky") and found.provider != "dns_guard":
+            from outbound import confirm
+            said = confirm.active(org_id, found.email)
+            if said:
+                return VerificationResult(found.email, "verified", True, "person_confirmed", 0.7,
+                                          f"Confirmed by {said['confirmed_name']}: {confirm.BASES[said['basis']]}.")
+        return found
+
+    def _checked(self, email: str) -> VerificationResult:
         clean = (email or "").strip().lower()
 
         def result(status, deliverable, provider, confidence, reason):

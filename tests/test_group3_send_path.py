@@ -46,7 +46,7 @@ class FakeProvider(SendProvider):
 
 class FakeGate:
     """Verifies everything except addresses containing 'bad' or 'risky'."""
-    def verify(self, email):
+    def verify(self, email, org_id=None):
         status = "unverified" if "bad" in email else "risky" if "risky" in email else "verified"
         return VerificationResult(email, status, status == "verified", "fake", 1.0, status)
 

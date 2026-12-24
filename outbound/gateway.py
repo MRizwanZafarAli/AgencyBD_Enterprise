@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from compliance.footer import ComplianceFooterBuilder
 from database.db import get_db
+from database.models import LeadRepository
 from outbound.providers.base import OutboundMessage
 from outbound.providers.registry import MailboxRegistry
 from outbound.providers.smtp import SmtpProvider
@@ -123,6 +124,7 @@ def deliver(
         raise SendRefused(502, f"Not sent. The mail server did not accept it: {result.error}")
 
     if lead_id:
+        LeadRepository.advance_stage(lead_id, "sequence_active", org_id, "email sent")
         client_notes.add(org_id, lead_id, "note", f"Email sent to {recipient} from {mailbox['email']}: {subject}",
                          None, user_id)
 

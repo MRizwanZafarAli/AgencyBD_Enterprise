@@ -1,6 +1,6 @@
 """What clients owe and have paid. Tracking only: no payment is taken and nothing is sent from here."""
 
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from database.db import get_db
 from security.auth import Principal, require_permission
+from workflows import invoices
 
 router = APIRouter(tags=["Invoices"])
 
@@ -54,20 +55,11 @@ def list_invoices(lead_id: Optional[int] = None, principal: Principal = Depends(
 
 @router.post("/api/invoices", status_code=201)
 def create_invoice(req: InvoiceCreate, principal: Principal = Depends(require_permission("outreach:dispatch"))):
-    org, year = principal.org_id, datetime.now(timezone.utc).year
+    org = principal.org_id
     with get_db() as db:
         if not db.execute("SELECT 1 FROM leads WHERE id = ? AND org_id = ?", (req.lead_id, org)).fetchone():
             raise HTTPException(status_code=404, detail="Client not found")
-        db.execute("BEGIN IMMEDIATE")                    # two people saving at once must not get the same number
-        last = db.execute("SELECT MAX(CAST(substr(number, 10) AS INTEGER)) FROM invoices WHERE org_id = ? AND number LIKE ?",
-                          (org, f"INV-{year}-%")).fetchone()[0]
-        number = f"INV-{year}-{(last or 0) + 1:04d}"
-        cur = db.execute("""INSERT INTO invoices (org_id, lead_id, number, description, amount, currency, due_date, created_by)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                         (org, req.lead_id, number, req.description.strip(), round(req.amount, 2), req.currency, req.due_date.isoformat(),
-                          principal.user_id))
-        db.commit()
-        return _row(db.execute("SELECT * FROM invoices WHERE id = ?", (cur.lastrowid,)).fetchone())
+    return _row(invoices.create(org, req.lead_id, req.amount, req.currency, req.description, req.due_date.isoformat(), principal.user_id))
 
 
 @router.post("/api/invoices/{invoice_id}/status")

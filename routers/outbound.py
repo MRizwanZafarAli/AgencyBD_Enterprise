@@ -67,7 +67,7 @@ def register_mailbox(req: RegisterMailboxRequest, principal: Principal = Depends
 
 @router.post("/verify")
 def verify_email(req: VerifyEmailRequest, principal: Principal = Depends(require_permission("leads:read"))):
-    return EmailVerificationGate().verify(req.email).to_dict()
+    return EmailVerificationGate().verify(req.email, principal.org_id).to_dict()
 
 
 @router.post("/sequence/step")

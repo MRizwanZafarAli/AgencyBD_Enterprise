@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from database.db import get_db
+from database.models import LeadRepository
 from security.auth import Principal, require_permission
 
 router = APIRouter(tags=["Meetings"])
@@ -43,6 +44,7 @@ def add_meeting(req: MeetingCreate, principal: Principal = Depends(require_permi
         cur = db.execute("""INSERT INTO meeting_bookings (org_id, lead_id, booking_time, cal_link, founder_prep_brief, status, title, source)
                             VALUES (?, ?, ?, '', '', 'booked', ?, 'manual')""", (principal.org_id, req.lead_id, start, req.title.strip()))
         db.commit()
+    LeadRepository.advance_stage(req.lead_id, "meeting_booked", principal.org_id, "meeting added")
     return {"id": cur.lastrowid, "starts_at": start}
 
 

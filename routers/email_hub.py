@@ -23,6 +23,7 @@ from outbound.providers.registry import MailboxRegistry
 from outbound.providers.smtp import SmtpProvider
 from outbound.verify import DISPOSABLE_DOMAINS, SPAM_TRAP_PREFIXES
 from outbound import gateway
+from outbound.verify import EmailVerificationGate
 from workflows import controls
 from core import errorlog
 
@@ -249,39 +250,23 @@ def evaluate_email_correctness(email: str, org_id: str) -> Dict[str, Any]:
             "reason": f"Domain '{domain}' does not have any active MX records and cannot receive email."
         }
 
-    is_role = local_part in ROLE_ACCOUNT_PREFIXES
-
-    # Record verified in cache
-    try:
-        with get_db() as db:
-            from security.keys import derive_key
-            import hmac
-            import hashlib
-            email_hash = hmac.new(derive_key("suppression"), clean.encode(), hashlib.sha256).hexdigest()
-            db.execute(
-                "INSERT OR REPLACE INTO email_verifications (email_hash, status, provider, detail, checked_at) "
-                "VALUES (?, 'verified', 'builtin_mx_guard', ?, CURRENT_TIMESTAMP)",
-                (email_hash, f"MX: {mx_records[0]}")
-            )
-            db.commit()
-    except Exception:
-        errorlog.ignored("routers.email_hub:evaluate_email_correctness")
-
+    # A domain that accepts mail says nothing about this mailbox: the same gate as every other send path decides.
+    gate = EmailVerificationGate().verify(clean, org_id)
     return {
         "email": clean,
-        "status": "verified",
-        "is_deliverable": True,
-        "confidence": 0.95,
+        "status": gate.status,
+        "is_deliverable": gate.is_deliverable,
+        "confidence": gate.confidence,
         "syntax_valid": True,
         "domain": domain,
         "mx_records": mx_records[:3],
         "has_mx": True,
         "is_disposable": False,
         "is_spamtrap": False,
-        "is_role_account": is_role,
+        "is_role_account": local_part in ROLE_ACCOUNT_PREFIXES,
         "is_suppressed": False,
-        "provider": "builtin_mx_guard",
-        "reason": f"Deliverable domain with active MX ({mx_records[0]})."
+        "provider": gate.provider,
+        "reason": gate.reason
     }
 
 
@@ -1270,5 +1255,5 @@ def mark_inbox_interested(
         conn.commit()
     if row["lead_id"]:
         from database.models import LeadRepository
-        LeadRepository.update_deal_stage(row["lead_id"], "meeting_booked", org_id=org_id)
+        LeadRepository.advance_stage(row["lead_id"], "meeting_booked", org_id, "reply marked interested")
     return {"ok": True, "id": msg_id, "category": "interested", "lead_id": row["lead_id"]}

@@ -83,7 +83,7 @@ def score_lead(lead_id: int, org_id: str, persist: bool = True) -> Dict[str, Any
     # reachability: can we actually contact someone
     if any(c["verification_status"] == "verified" for c in contacts):
         comp["reachability"] = 5
-        reasons.append("A verified contact exists")
+        reasons.append("A contact you can write to exists")
     else:
         needs.append("find_contact")
         if lead.get("phone"):

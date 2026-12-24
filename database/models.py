@@ -13,6 +13,9 @@ from core import errorlog
 PIPELINE_MAX_PER_STAGE = 300        # a board column shows the newest 300; QA measured a 20 MB answer at 50,000 clients without this
 
 
+# Values older code wrote that the board does not have a column for.
+STAGE_ALIASES = {"booked": "meeting_booked", "replied": "sequence_active"}
+
 class LeadRepository:
     @staticmethod
     def create_or_get_lead(
@@ -161,6 +164,7 @@ class LeadRepository:
 
         for r in rows:
             st = (r.get("status") or "sourced").lower().replace(" ", "_")
+            st = STAGE_ALIASES.get(st, st)
             if st not in stages:
                 st = "sourced"
 
@@ -265,6 +269,22 @@ class LeadRepository:
             "projection_note": "Stage-weighted revenue forecast based on active probability models. Set deal values to refine projections.",
             "stages": formatted_stages
         }
+
+    @staticmethod
+    def advance_stage(lead_id: Optional[int], stage: str, org_id: str, because: str) -> bool:
+        """Moves a client forward when something real happened. Never backwards, and never out of won or lost."""
+        order = ("sourced", "audited", "sequence_active", "meeting_booked", "proposal_sent", "won")
+        if not lead_id or stage not in order:
+            return False
+        with get_db() as conn:
+            row = conn.execute("SELECT status FROM leads WHERE id = ? AND org_id = ?", (lead_id, org_id)).fetchone()
+            current = STAGE_ALIASES.get(row["status"], row["status"]) if row else None
+            if not row or current == "lost" or (current in order and order.index(current) >= order.index(stage)):
+                return False
+            conn.execute("UPDATE leads SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (stage, lead_id))
+            log_audit_trail(lead_id, "CRM_Pipeline", "STAGE_ADVANCED", {"new_stage": stage, "because": because, "org_id": org_id}, conn=conn)
+            conn.commit()
+        return True
 
     @staticmethod
     def update_deal_stage(
@@ -432,7 +452,6 @@ class ContactRepository:
                 lead_id, first_name, last_name, title, linkedin_url,
                 email, email_source, verification_status, mx_verified, smtp_handshake_status, org_id
             ))
-            cursor.execute("UPDATE leads SET status = 'enriched' WHERE id = ?", (lead_id,))
             dm_id = cursor.lastrowid
 
             log_audit_trail(lead_id, "EnrichmentAgent", "CONTACT_VERIFIED", {"email": email, "status": verification_status, "org_id": org_id}, conn=conn)
@@ -556,13 +575,11 @@ class ReplyRepository:
                 dom_row = cursor.fetchone()
                 if dom_row:
                     add_entity_to_suppression(dom_row[0], "domain", "prospect_unsubscribed", conn=conn)
-                new_status = "unsubscribed"
-            else:
-                new_status = "replied"
 
-            cursor.execute("UPDATE leads SET status = ? WHERE id = ?", (new_status, lead_id))
             log_audit_trail(lead_id, "ObjectionAgent", "REPLY_LOGGED", {"sentiment": sentiment, "category": objection_category, "org_id": org_id}, conn=conn)
             conn.commit()
+            if objection_category != "not_interested":
+                LeadRepository.advance_stage(lead_id, "sequence_active", org_id, "they replied")
 
             try:
                 from core.hooks import event_bus, HOOK_REPLY_RECEIVED, HOOK_OBJECTION_CLASSIFIED
@@ -630,9 +647,9 @@ class BookingRepository:
             payload = {"lead_id": lead_id, "booking_time": booking_time, "cal_link": cal_link, "org_id": org_id}
             rec_hash = SecurityVault.sign_record("meeting_booking", bid, payload)
             cursor.execute("UPDATE meeting_bookings SET record_hash = ? WHERE id = ?", (rec_hash, bid))
-            cursor.execute("UPDATE leads SET status = 'booked' WHERE id = ?", (lead_id,))
             log_audit_trail(lead_id, "BookingAgent", "MEETING_BOOKED", {"slot": booking_time, "org_id": org_id}, conn=conn)
             conn.commit()
+            LeadRepository.advance_stage(lead_id, "meeting_booked", org_id, "meeting booked")
             cursor.execute("SELECT * FROM meeting_bookings WHERE id = ?", (bid,))
             return dict(cursor.fetchone())
 

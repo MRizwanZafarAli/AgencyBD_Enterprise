@@ -14,6 +14,7 @@ from agents.inbound_webhook_router import InboundWebhookRouter
 from agents.reply_agent import ReplyAgent
 from core.hooks import event_bus
 from database.db import get_db
+from database.models import LeadRepository
 from net.validate import is_valid_hostname
 from workflows import client_notes, later
 from core import errorlog
@@ -129,6 +130,8 @@ class NativeImapSyncEngine:
                 conn.commit()
 
         if lead_id and cat_lower != "unsubscribe":
+            if not any(p in body_lower for p in ("unsubscribe", "opt out", "opt-out", "remove me from")):
+                LeadRepository.advance_stage(lead_id, "sequence_active", org_id, "they replied")
             own_words = InboundWebhookRouter.strip_email_quotes(body or "")
             due = later.follow_up_date(own_words)
             if due:

@@ -19,6 +19,7 @@ from database.db import get_db
 from database.models import LeadRepository
 from intel.account_iq import build_account_iq
 from security.auth import Principal, require_permission
+from workflows import won
 
 router = APIRouter(tags=["Proposals, Smart Links & Account IQ"])
 
@@ -118,6 +119,7 @@ def create_interactive_proposal(
         pid = cur.lastrowid
         conn.commit()
         row = conn.execute("SELECT * FROM interactive_proposals WHERE id = ?", (pid,)).fetchone()
+    LeadRepository.advance_stage(req.lead_id, "proposal_sent", principal.org_id, "proposal created")
     return {"ok": True, "proposal": dict(row), "share_path": f"/p/{token}"}
 
 
@@ -234,6 +236,11 @@ async def accept_public_proposal(token: str, request: Request):
 
     if not LeadRepository.update_deal_stage(prop["lead_id"], "won", prop["org_id"]):
         logger.error("Proposal %s was signed but client %s was not found to mark as won", prop["id"], prop["lead_id"])
+
+    try:
+        won.after_signature(prop, signed_by)
+    except Exception:
+        logger.exception("Invoice and handover for proposal %s were not created", prop["id"])
 
     try:
         event_bus.emit(

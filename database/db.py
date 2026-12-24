@@ -560,6 +560,16 @@ def init_db():
         detail TEXT,
         checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS contact_confirmations (
+        org_id TEXT NOT NULL,
+        email TEXT NOT NULL,
+        confirmed_by TEXT NOT NULL,
+        confirmed_name TEXT NOT NULL,
+        basis TEXT NOT NULL,             -- company_website | from_contact
+        evidence TEXT NOT NULL,
+        confirmed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (org_id, email)
+    );
     CREATE TABLE IF NOT EXISTS outbound_drafts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         org_id TEXT NOT NULL,

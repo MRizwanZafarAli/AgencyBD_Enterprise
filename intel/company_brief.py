@@ -12,6 +12,7 @@ establish is reported as unknown. Prices come only from the agency's own service
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from agents.plain_words import interest
 from database.db import get_db
 from database.models import AuditRunRepository, CompanyRepository, EvidenceRepository
 from intel.services import ServiceCatalog
@@ -127,12 +128,12 @@ class CompanyBriefEngine:
         if not audit:
             return None, None
         findings = AuditRunRepository.get_findings(audit["id"], org_id=org_id)
-        findings.sort(key=lambda f: SEVERITY_WEIGHT.get(f["severity"], 0), reverse=True)
+        findings.sort(key=lambda f: (-SEVERITY_WEIGHT.get(f["severity"], 0), interest(f["check_id"])))
         ev = EvidenceRepository.get_by_ids([f["evidence_id"] for f in findings if f.get("evidence_id")], org_id)
         counts: Dict[str, int] = {}
         for f in findings:
             counts[f["category"]] = counts.get(f["category"], 0) + 1
-        top = [{"finding": f["finding"], "severity": f["severity"], "category": f["category"], "service": f["service_id"],
+        top = [{"finding": f["finding"], "check_id": f["check_id"], "severity": f["severity"], "category": f["category"], "service": f["service_id"],
                 "fix": f["fix"], "measured": (ev.get(f["evidence_id"]) or {}).get("value"), "evidence_ids": [f["evidence_id"]]}
                for f in findings[:5] if f.get("evidence_id")]
         health = {"score": audit["overall_score"], "status": audit["status"], "audit_id": audit["id"], "audited_at": audit["created_at"],

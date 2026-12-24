@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Set
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from database.db import get_db
+from database.models import LeadRepository
 
 
 def _unfold(text: str) -> List[str]:
@@ -77,4 +78,6 @@ def record_invite(org_id: str, ics: str, contacted: Set[str]) -> bool:
                           attendee_email, source) VALUES (?, ?, ?, '', '', ?, 'booked', ?, ?, 'calendar_invite')""",
                        (org_id, lead["id"], invite["start"], invite["uid"], invite["title"], who))
         db.commit()
+    if not invite["cancelled"]:
+        LeadRepository.advance_stage(lead["id"], "meeting_booked", org_id, "calendar invitation")
     return True

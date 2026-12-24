@@ -42,12 +42,12 @@ def test_email_verify_spamtrap_prefix(client, admin_headers):
 
 @pytest.mark.network
 def test_email_verify_valid_domain_with_mx(client, admin_headers):
-    """Positively validates deliverable email with real MX records when network is enabled."""
+    """A domain with real mail servers is not proof of a mailbox: it takes a verifier or a person's confirmation."""
     res = client.post("/api/email/verify", json={"email": "contact@google.com"}, headers=admin_headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["status"] == "verified"
-    assert data["is_deliverable"] is True
+    assert data["status"] == "unverified"
+    assert data["is_deliverable"] is False
     assert data["has_mx"] is True
     assert len(data["mx_records"]) > 0
 
@@ -130,6 +130,9 @@ def test_email_direct_dispatch_and_history(client, admin_headers, monkeypatch):
         smtp_username="alex",
         smtp_password="test-only",
     )
+
+    from outbound import confirm
+    confirm.record("org_default", "contact@google.com", "tier:super_admin", "Test Person", "from_contact", "given on a call", "google.com")
 
     with get_db() as db:
         initial_events = db.execute("SELECT COUNT(*) FROM outreach_events WHERE org_id = 'org_default'").fetchone()[0]

@@ -97,7 +97,7 @@ BRIEF = {"status": "ok", "digital_health": {"top_findings": [
 
 
 class FakeGate:
-    def verify(self, email):
+    def verify(self, email, org_id=None):
         return VerificationResult(email, "verified", True, "fake", 1.0, "verified")
 
 

@@ -149,7 +149,7 @@ def test_auto_send_policy_never_lets_a_sales_rep_send(client, org, monkeypatch):
     class Verified:
         status, is_deliverable, reason = "verified", True, "ok"
 
-    monkeypatch.setattr(EmailVerificationGate, "verify", lambda self, email: Verified())
+    monkeypatch.setattr(EmailVerificationGate, "verify", lambda self, email, org_id=None: Verified())
     res = client.post("/api/outbound/sequence/step", headers=_as("sdr_rep", org), json={
         "recipient_email": "buyer@acme.example", "country_code": "US", "subject": "Idea",
         "body": "A body that is long enough to pass.", "step_number": 1})

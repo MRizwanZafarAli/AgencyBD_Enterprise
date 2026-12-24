@@ -23,6 +23,7 @@ def erase_person(org_id: str, email: str) -> Dict[str, int]:
                       (SELECT id FROM decision_makers WHERE org_id = ? AND LOWER(email) = ?)""", (org_id, address))
         run("meetings", "UPDATE meeting_bookings SET attendee_email = NULL, title = 'Meeting' WHERE org_id = ? AND LOWER(attendee_email) = ?", org_id, address)
         run("contacts", "DELETE FROM decision_makers WHERE org_id = ? AND LOWER(email) = ?", org_id, address)
+        run("confirmations", "DELETE FROM contact_confirmations WHERE org_id = ? AND email = ?", org_id, address)
         run("messages", "DELETE FROM inbox_messages WHERE org_id = ? AND (LOWER(sender_email) = ? OR LOWER(recipient_email) = ?)", org_id, address, address)
         run("drafts", "DELETE FROM outbound_drafts WHERE org_id = ? AND LOWER(recipient_email) = ?", org_id, address)
         run("follow_ups", "DELETE FROM sequence_enrollments WHERE org_id = ? AND LOWER(recipient_email) = ?", org_id, address)

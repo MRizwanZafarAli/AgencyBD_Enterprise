@@ -25,6 +25,7 @@ from compliance.country_policy import CountryComplianceEngine
 from compliance.footer import ComplianceFooterBuilder
 from compliance.suppression import KeyedSuppressionVault
 from database.db import get_db
+from database.models import LeadRepository
 from database.models import ApprovalRepository
 from outbound.providers.base import OutboundMessage, SendProvider, SendResult
 from outbound.providers.registry import MailboxRegistry
@@ -105,7 +106,7 @@ class OutreachSequenceWorkflow:
         reason = self.stop_reason(org_id, email)
         if reason:
             return stop("stopped_on_reply", f"Stopped: {reason}.")
-        verification = self.verifier.verify(email)
+        verification = self.verifier.verify(email, org_id)
         if verification.status != "verified" or not verification.is_deliverable:
             return stop("unverified", f"Email not verified ({verification.status}): {verification.reason}")
         ctx = {"email_verification_status": "verified", "recipient_email": email, "country_code": jurisdiction.country_code}
@@ -236,5 +237,6 @@ class OutreachSequenceWorkflow:
             db.commit()
         if result.success:
             MailboxRegistry.record_send(org_id, mailbox["id"], email, draft["lead_id"], result.provider_message_id)
+            LeadRepository.advance_stage(draft["lead_id"], "sequence_active", org_id, "email sent")
             return finish("sent", mailbox_used=mailbox["email"], message_id=result.provider_message_id, diagnostics=result.diagnostics)
         return finish("failed", mailbox_used=mailbox["email"], reason=result.error or "Provider failure")

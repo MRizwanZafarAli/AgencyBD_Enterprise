@@ -17,7 +17,7 @@ export interface InboxEntry {
   data?: any;
 }
 
-const KIND_ICON: Record<string, FC<{ className?: string }>> = { find_contact: UserSearch, new_cve: ShieldAlert, site_change: ShieldAlert, review_lead: ClipboardList, approval: Mail, setup: Gear };
+const KIND_ICON: Record<string, FC<{ className?: string }>> = { find_contact: UserSearch, new_cve: ShieldAlert, site_change: ShieldAlert, review_lead: ClipboardList, handover: ClipboardList, approval: Mail, setup: Gear };
 
 export const InboxItem: FC<{ item: InboxEntry; onChanged: () => void; onOpenClient: (leadId: number) => void; onSettings: (section?: string) => void }> = ({ item, onChanged, onOpenClient, onSettings }) => {
   const [busy, setBusy] = useState(false);

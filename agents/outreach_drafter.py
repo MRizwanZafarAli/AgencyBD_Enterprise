@@ -9,6 +9,7 @@ from the identity you configured; nothing about past results is stated unless yo
 import re
 from typing import Any, Dict, List, Optional
 
+from agents.plain_words import sentence
 from config.settings import settings
 
 MAX_FINDINGS = 3
@@ -22,23 +23,28 @@ def _bullet(f: Dict[str, Any]) -> str:
     if cve and product:
         return (f"- Your site appears to run {product.group(1)}, which is listed in public vulnerability records ({cve.group(0)}). "
                 "It may already be patched by your host; worth confirming the patch level.")
-    return f"- {f['finding'].rstrip('.')}. ({str(f['measured'])[:140]})"
+    plain = sentence(f)
+    return f"- {plain}" if plain else f"- {f['finding'].rstrip('.')}. ({str(f['measured'])[:140]})"
 
 
 def draft_from_brief(brief: Dict[str, Any], contact_first_name: str, domain: str) -> Optional[Dict[str, Any]]:
     health = brief.get("digital_health") or {}
-    findings: List[Dict[str, Any]] = [f for f in health.get("top_findings", []) if f.get("severity") in USABLE and f.get("measured")][:MAX_FINDINGS]
+    findings: List[Dict[str, Any]] = [f for f in health.get("top_findings", []) if f.get("severity") in USABLE and f.get("measured")]
     if not findings:
         return None
+    bullets: Dict[str, Dict[str, Any]] = {}
+    for f in findings:                      # two settings that read the same way are said once
+        bullets.setdefault(_bullet(f), f)
+        if len(bullets) == MAX_FINDINGS:
+            break
     agency = settings.agency
     lines = [f"Hi {contact_first_name},", "",
-             f"I ran a public, non-intrusive check of {domain} and noticed {'a few things' if len(findings) > 1 else 'something'} worth a look:", ""]
-    for f in findings:
-        lines.append(_bullet(f))
-    lines += ["", "Each of these is quick to fix. " + (f"{agency.case_study_metric}. " if agency.case_study_metric else "")
-              + "Happy to send the full list, no obligation."]
+             f"I looked at the public pages of {domain} and noticed {'a few things' if len(bullets) > 1 else 'something'} you may want to know:", ""]
+    lines += list(bullets)
+    lines += ["", (f"{agency.case_study_metric}. " if agency.case_study_metric else "")
+              + "If it helps, I can send you the full list with what to change. No obligation."]
     if agency.booking_link:
         lines += ["", f"If it is easier to talk, here is my calendar: {agency.booking_link}"]
     lines += ["", f"{agency.founder_name}", agency.name]
-    return {"subject": f"{domain}: {findings[0]['finding'].rstrip('.')[:70]}", "body": "\n".join(lines),
-            "evidence_ids": sorted({i for f in findings for i in f.get("evidence_ids", [])})}
+    return {"subject": f"A quick note about {domain}", "body": "\n".join(lines),
+            "evidence_ids": sorted({i for f in bullets.values() for i in f.get("evidence_ids", [])})}
